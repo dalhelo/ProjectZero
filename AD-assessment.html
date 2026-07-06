@@ -1,0 +1,2401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AD Security Assessment — Interactive SOP</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #f0f4f8;
+    --panel: #ffffff;
+    --panel2: #f8fafc;
+    --border: #cbd5e1;
+    --accent: #0077cc;
+    --accent2: #e05a1a;
+    --accent3: #1a7a32;
+    --text: #0f172a;
+    --muted: #334155;
+    --critical: #b91c1c;
+    --warn: #b45309;
+    --cmd-bg: #f1f5f9;
+    --cmd-border: #e2e8f0;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Inter', sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    padding: 40px 20px;
+    position: relative;
+    overflow-x: hidden;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 40px, rgba(0,119,204,0.04) 40px, rgba(0,119,204,0.04) 41px),
+      repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(0,119,204,0.04) 40px, rgba(0,119,204,0.04) 41px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { max-width: 1020px; margin: 0 auto; position: relative; z-index: 1; }
+
+  /* HEADER */
+  .header { text-align: center; margin-bottom: 30px; animation: fadeDown 0.6s ease both; }
+  .header .label { font-family: 'Share Tech Mono', monospace; font-size: 12px; font-weight: 500; letter-spacing: 4px; color: var(--accent); margin-bottom: 10px; opacity: 0.8; }
+  .header h1 { font-size: 38px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #0f172a; text-shadow: none; }
+  .header h1 span { color: var(--accent); }
+  .header .subtitle { font-size: 14px; font-weight: 500; color: var(--muted); margin-top: 8px; font-family: 'Share Tech Mono', monospace; letter-spacing: 1px; }
+
+  .hint {
+    text-align: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--accent);
+    letter-spacing: 2px;
+    margin-bottom: 36px;
+    opacity: 0.7;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:0.4} 50%{opacity:0.9} }
+
+  /* LEGEND */
+  .legend { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; margin-bottom: 36px; animation: fadeDown 0.5s 0.1s ease both; }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-family: 'Share Tech Mono', monospace; font-size: 12px; font-weight: 500; letter-spacing: 1px; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 50%; }
+
+  /* STEPS */
+  .steps { display: flex; flex-direction: column; gap: 0; }
+
+  .step {
+    display: grid;
+    grid-template-columns: 80px 1fr;
+    gap: 0;
+    animation: slideIn 0.5s ease both;
+    position: relative;
+  }
+  .step:nth-child(1){animation-delay:0.05s}
+  .step:nth-child(2){animation-delay:0.1s}
+  .step:nth-child(3){animation-delay:0.15s}
+  .step:nth-child(4){animation-delay:0.2s}
+  .step:nth-child(5){animation-delay:0.25s}
+  .step:nth-child(6){animation-delay:0.3s}
+  .step:nth-child(7){animation-delay:0.35s}
+  .step:nth-child(8){animation-delay:0.4s}
+  .step:nth-child(9){animation-delay:0.45s}
+  .step:nth-child(10){animation-delay:0.5s}
+  .step:nth-child(11){animation-delay:0.55s}
+  .step:nth-child(12){animation-delay:0.6s}
+  .step:nth-child(13){animation-delay:0.65s}
+  .step:nth-child(14){animation-delay:0.7s}
+  .step:nth-child(15){animation-delay:0.75s}
+
+  .step-num-col { display: flex; flex-direction: column; align-items: center; }
+
+  .step-num {
+    width: 52px; height: 52px;
+    border: 2px solid var(--accent);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 20px; font-weight: 600; color: var(--accent);
+    background: rgba(0,119,204,0.08);
+    box-shadow: 0 0 10px rgba(0,119,204,0.15);
+    flex-shrink: 0;
+    margin-top: 14px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    user-select: none;
+    position: relative;
+    z-index: 2;
+  }
+
+  .step-num:hover { transform: scale(1.12); }
+  .step-num.active { transform: scale(1.1); }
+
+  .step-num .ring {
+    position: absolute;
+    inset: -6px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    transition: border-color 0.25s, box-shadow 0.25s;
+  }
+  .step-num.active .ring, .step-num:hover .ring {
+    border-color: currentColor;
+    box-shadow: 0 0 18px currentColor;
+    opacity: 0.35;
+  }
+
+  .step-line { width: 2px; flex: 1; background: linear-gradient(to bottom, var(--accent), transparent); opacity: 0.2; min-height: 20px; }
+  .step:last-child .step-line { display: none; }
+
+  /* CONTENT CARD */
+  .step-content {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    margin: 10px 0 10px 16px;
+    padding: 20px 24px;
+    position: relative;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+    transition: border-color 0.3s, box-shadow 0.3s;
+    font-weight: 400;
+  }
+
+  .step-content::before {
+    content: '';
+    position: absolute; top: 0; right: 0;
+    width: 12px; height: 12px;
+    border-top: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    opacity: 0.8;
+  }
+
+  .step-content:hover { box-shadow: 0 4px 20px rgba(0,119,204,0.15); }
+
+  .step-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+
+  .step-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px; font-weight: 600; letter-spacing: 2px; padding: 4px 10px; border-radius: 2px; text-transform: uppercase;
+  }
+  .tag-critical { background: rgba(185,28,28,0.12); color: var(--critical); border: 1px solid rgba(185,28,28,0.4); }
+  .tag-high     { background: rgba(224,90,26,0.12);  color: var(--accent2); border: 1px solid rgba(224,90,26,0.4); }
+  .tag-medium   { background: rgba(180,83,9,0.12);   color: var(--warn);    border: 1px solid rgba(180,83,9,0.35); }
+  .tag-info     { background: rgba(0,119,204,0.12);  color: var(--accent);  border: 1px solid rgba(0,119,204,0.4); }
+  .tag-tool     { background: rgba(26,122,50,0.12);  color: var(--accent3); border: 1px solid rgba(26,122,50,0.4); }
+
+  .step-title { font-size: 20px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text); }
+
+  .step-desc { font-size: 15px; font-weight: 400; color: var(--muted); line-height: 1.6; margin-bottom: 14px; }
+
+  .check-items { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .check-item {
+    font-family: 'Inter', sans-serif; font-size: 12.5px; font-weight: 600; color: var(--text);
+    background: #f1f5f9; border: 1px solid var(--border);
+    padding: 5px 13px; border-radius: 3px; letter-spacing: 0.1px;
+    transition: color 0.2s, border-color 0.2s, background 0.2s;
+  }
+  .step-content:hover .check-item { color: #0f172a; border-color: rgba(0,119,204,0.4); background: #eef3fa; }
+
+  .tools-row { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .tools-label { font-family: 'Share Tech Mono', monospace; font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: 1px; }
+  .tool-badge {
+    font-family: 'Share Tech Mono', monospace; font-size: 11px; font-weight: 500; color: var(--accent3);
+    background: rgba(26,122,50,0.1); border: 1px solid rgba(26,122,50,0.3);
+    padding: 4px 10px; border-radius: 3px;
+  }
+
+  /* ── COMMAND DRAWER ── */
+  .cmd-drawer {
+    overflow: hidden;
+    max-height: 0;
+    transition: max-height 0.5s cubic-bezier(0.4,0,0.2,1), opacity 0.4s ease;
+    opacity: 0;
+    margin-left: 16px;
+    margin-bottom: 0;
+  }
+  .cmd-drawer.open {
+    max-height: 2000px;
+    opacity: 1;
+    margin-bottom: 6px;
+  }
+
+  .cmd-inner {
+    background: #ffffff;
+    border: 1px solid var(--cmd-border);
+    border-top: 3px solid currentColor;
+    padding: 24px 28px;
+    position: relative;
+  }
+
+  .cmd-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0;
+  }
+
+  .cmd-tab {
+    font-family: 'Inter', sans-serif;
+    font-size: 12px; font-weight: 600;
+    letter-spacing: 1.5px;
+    padding: 8px 18px;
+    cursor: pointer;
+    color: var(--muted);
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 3px 3px 0 0;
+    position: relative;
+    bottom: -1px;
+    transition: all 0.2s;
+    user-select: none;
+    text-transform: uppercase;
+    background: transparent;
+  }
+
+  .cmd-tab:hover { color: var(--text); background: #f8fafc; border-color: #e2e8f0; }
+  .cmd-tab.active {
+    color: var(--accent);
+    border-color: var(--border);
+    background: #ffffff;
+    border-bottom-color: #ffffff;
+  }
+
+  .cmd-panel { display: none; }
+  .cmd-panel.active { display: block; }
+
+  .cmd-section { margin-bottom: 24px; }
+  .cmd-section:last-child { margin-bottom: 0; }
+
+  .cmd-section-title {
+    font-family: 'Inter', sans-serif;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    border-left: 3px solid var(--accent);
+    padding-left: 10px;
+  }
+
+  .cmd-block {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 18px 20px;
+    margin-bottom: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cmd-block::before {
+    content: 'PS >';
+    position: absolute;
+    top: 18px; left: 20px;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px; font-weight: 500;
+    color: #1a7a32;
+    opacity: 0.7;
+  }
+
+  .cmd-block code {
+    font-family: 'Inter', sans-serif;
+    font-size: 13px; font-weight: 500;
+    color: #0f172a;
+    display: block;
+    padding-left: 42px;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .cmd-block code .kw  { color: #7c3aed; font-weight: 600; }
+  .cmd-block code .str { color: #15803d; font-weight: 500; }
+  .cmd-block code .var { color: #b45309; font-weight: 500; }
+  .cmd-block code .cmt { color: #64748b; font-style: italic; font-weight: 400; }
+  .cmd-block code .cmd-name { color: #0369a1; font-weight: 600; }
+
+  .cmd-note {
+    font-size: 13px; font-weight: 500;
+    color: #92400e;
+    font-family: 'Inter', sans-serif;
+    background: rgba(180,83,9,0.08);
+    border-left: 3px solid rgba(180,83,9,0.5);
+    padding: 10px 14px;
+    margin-top: 8px;
+    letter-spacing: 0.3px;
+    line-height: 1.7;
+  }
+
+  .copy-btn {
+    position: absolute;
+    top: 12px; right: 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 10px; font-weight: 600;
+    letter-spacing: 1px;
+    color: var(--muted);
+    background: #fff;
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .copy-btn:hover { color: var(--accent); border-color: var(--accent); background: #f8fafc; }
+  .copy-btn.copied { color: var(--accent3); border-color: var(--accent3); background: #f0fdf4; }
+
+  /* Priority color variants */
+  .step[data-priority="critical"] .step-num  { border-color:var(--critical); color:var(--critical); box-shadow:0 0 12px rgba(185,28,28,0.2); background: rgba(185,28,28,0.06); }
+  .step[data-priority="critical"] .step-content { border-left-color:var(--critical); }
+  .step[data-priority="critical"] .step-line { background:linear-gradient(to bottom,var(--critical),transparent); }
+  .step[data-priority="critical"] .cmd-inner { border-top-color: var(--critical); color: var(--critical); }
+  .step[data-priority="critical"] .cmd-tab.active { color: var(--critical); }
+
+  .step[data-priority="high"] .step-num  { border-color:var(--accent2); color:var(--accent2); box-shadow:0 0 12px rgba(224,90,26,0.2); background: rgba(224,90,26,0.06); }
+  .step[data-priority="high"] .step-content { border-left-color:var(--accent2); }
+  .step[data-priority="high"] .step-line { background:linear-gradient(to bottom,var(--accent2),transparent); }
+  .step[data-priority="high"] .cmd-inner { border-top-color: var(--accent2); color: var(--accent2); }
+  .step[data-priority="high"] .cmd-tab.active { color: var(--accent2); }
+
+  .step[data-priority="medium"] .step-num  { border-color:var(--warn); color:var(--warn); box-shadow:0 0 12px rgba(180,83,9,0.2); background: rgba(180,83,9,0.06); }
+  .step[data-priority="medium"] .step-content { border-left-color:var(--warn); }
+  .step[data-priority="medium"] .step-line { background:linear-gradient(to bottom,var(--warn),transparent); }
+  .step[data-priority="medium"] .cmd-inner { border-top-color: var(--warn); color: var(--warn); }
+  .step[data-priority="medium"] .cmd-tab.active { color: var(--warn); }
+
+  .footer { text-align:center; margin-top:60px; font-family:'Share Tech Mono',monospace; font-size:12px; font-weight:500; color:#64748b; letter-spacing:2px; opacity:0.8; }
+
+  /* Phase dividers */
+  .phase-divider {
+    margin: 36px 0 20px 0;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .phase-divider-line { flex: 1; height: 1px; background: linear-gradient(to right, transparent, var(--border), transparent); }
+  .phase-divider-label {
+    font-family: 'Share Tech Mono', monospace; font-size: 11px; font-weight: 700;
+    letter-spacing: 3px; color: var(--accent); text-transform: uppercase;
+    padding: 4px 16px; border: 1px solid rgba(0,119,204,0.3); border-radius: 2px;
+    background: rgba(0,119,204,0.06); white-space: nowrap;
+  }
+
+  @keyframes fadeDown { from{opacity:0;transform:translateY(-16px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes slideIn  { from{opacity:0;transform:translateX(-20px)} to{opacity:1;transform:translateX(0)} }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="label">// DFIR-AD-001 // Full Interactive SOP  By Darwish ALhelo</div>
+    <h1>Active Directory <span>Security Assessment</span></h1>
+    <div class="subtitle">SOP — Full Lifecycle: Assessment · Analysis · Remediation · Verification</div>
+  </div>
+
+  <div class="hint">⬡ CLICK PHASE NUMBER TO EXPAND COMMANDS ⬡</div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--critical)"></div> Critical</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div> High</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--warn)"></div> Medium</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div> Standard</div>
+  </div>
+
+  <div class="steps">
+
+    <!-- Phase 1 Divider -->
+    <div class="phase-divider">
+      <div class="phase-divider-line"></div>
+      <div class="phase-divider-label">⬡ Phase 1 — Initial Assessment</div>
+      <div class="phase-divider-line"></div>
+    </div>
+
+    <!-- ══════════ STEP 1 ══════════ -->
+    <div class="step" data-priority="standard">
+      <div class="step-num-col">
+        <div class="step-num" data-step="1" title="Click to expand commands">
+          <div class="ring"></div>01
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-info">Scope</span>
+            <span class="step-title">Domain & Forest Configuration</span>
+          </div>
+          <div class="step-desc">Enumerate the entire AD topology. Document functional levels, forest/domain trusts, and replication health.</div>
+          <div class="check-items">
+            <span class="check-item">Forest & Domain Functional Level</span>
+            <span class="check-item">Trust Relationships</span>
+            <span class="check-item">SID Filtering Status</span>
+            <span class="check-item">Selective Authentication</span>
+            <span class="check-item">DC Inventory & Replication</span>
+            <span class="check-item">AD Sites & Services</span>
+          </div>
+          <div class="tools-row">
+            <span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">Get-ADForest</span><span class="tool-badge">Get-ADDomain</span><span class="tool-badge">nltest</span><span class="tool-badge">ADRecon</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-1">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="1" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="1" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-1-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Get Forest & Domain Functional Levels</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Forest info</span>
+<span class="cmd-name">Get-ADForest</span> | <span class="cmd-name">Select-Object</span> Name, ForestMode, Domains, GlobalCatalogs, SchemaMaster
+<span class="cmt"># Domain info</span>
+<span class="cmd-name">Get-ADDomain</span> | <span class="cmd-name">Select-Object</span> Name, DomainMode, PDCEmulator, RIDMaster, InfrastructureMaster</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Enumerate All Trust Relationships</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Get-ADTrust</span> -Filter * | <span class="cmd-name">Select-Object</span> Name, Direction, TrustType, SIDFilteringQuarantined, SelectiveAuthentication
+<span class="cmt"># Also via nltest</span>
+nltest /domain_trusts /all_trusts</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Domain Controller Inventory & Replication Health</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Get-ADDomainController</span> -Filter * | <span class="cmd-name">Select-Object</span> Name, IPv4Address, Site, IsGlobalCatalog, OperatingSystem
+repadmin /replsummary
+repadmin /showrepl</code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-1-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Raise Domain / Forest Functional Level</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Raise domain functional level to 2016</span>
+<span class="cmd-name">Set-ADDomainMode</span> -Identity <span class="str">"corp.local"</span> -DomainMode Windows2016Domain
+<span class="cmt"># Raise forest functional level to 2016</span>
+<span class="cmd-name">Set-ADForestMode</span> -Identity <span class="str">"corp.local"</span> -ForestMode Windows2016Forest</code>
+                </div>
+                <div class="cmd-note">⚠ Prerequisite: ALL DCs must be running Windows Server 2016+ before raising level. This action is irreversible.</div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Enable SID Filtering & Selective Authentication on Trusts</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Enable SID filter quarantine on external trust</span>
+netdom trust <span class="var">TrustingDomain</span> /domain:<span class="var">TrustedDomain</span> /quarantine:yes
+<span class="cmt"># Enable Selective Authentication</span>
+<span class="cmd-name">Set-ADTrust</span> -Identity <span class="str">"TrustedDomain"</span> -SelectiveAuthentication $<span class="kw">true</span></code>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ STEP 2 ══════════ -->
+    <div class="step" data-priority="critical">
+      <div class="step-num-col">
+        <div class="step-num" data-step="2" title="Click to expand commands">
+          <div class="ring"></div>02
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-critical">Critical</span>
+            <span class="step-title">Privileged Accounts & Groups Audit</span>
+          </div>
+          <div class="step-desc">Enumerate all Tier 0 groups and identify excessive memberships, nested group abuse, stale privileged accounts, and DCSync rights.</div>
+          <div class="check-items">
+            <span class="check-item">Domain Admins</span><span class="check-item">Enterprise Admins</span><span class="check-item">Schema Admins</span>
+            <span class="check-item">Backup Operators</span><span class="check-item">Nested Group Memberships</span><span class="check-item">adminCount=1 Orphans</span>
+            <span class="check-item">DCSync Rights</span><span class="check-item">Service Accounts with DA</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">BloodHound</span><span class="tool-badge">Get-ADGroupMember</span><span class="tool-badge">PowerView</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-2">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="2" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="2" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-2-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Enumerate Tier 0 Group Members</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="var">$tier0</span> = <span class="str">"Domain Admins"</span>,<span class="str">"Enterprise Admins"</span>,<span class="str">"Schema Admins"</span>,<span class="str">"Administrators"</span>,<span class="str">"Account Operators"</span>,<span class="str">"Backup Operators"</span>
+<span class="kw">foreach</span> (<span class="var">$group</span> <span class="kw">in</span> <span class="var">$tier0</span>) {
+  <span class="cmd-name">Write-Host</span> <span class="str">"=== $group ==="</span> -ForegroundColor Cyan
+  <span class="cmd-name">Get-ADGroupMember</span> -Identity <span class="var">$group</span> -Recursive | <span class="cmd-name">Select-Object</span> Name, SamAccountName, objectClass
+}</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Find AdminCount=1 Orphans (no longer in privileged groups)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Get-ADUser</span> -Filter {adminCount -eq 1} -Properties adminCount,MemberOf,LastLogonDate |
+  <span class="cmd-name">Select-Object</span> Name, SamAccountName, Enabled, LastLogonDate, MemberOf |
+  <span class="cmd-name">Sort-Object</span> LastLogonDate</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Find Accounts with DCSync Rights</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Check who has GetChanges + GetChangesAll on domain object</span>
+<span class="var">$domainDN</span> = (<span class="cmd-name">Get-ADDomain</span>).DistinguishedName
+(<span class="cmd-name">Get-ACL</span> <span class="str">"AD:\$domainDN"</span>).Access |
+  <span class="kw">Where-Object</span> { <span class="var">$_</span>.ObjectType -eq <span class="str">"1131f6aa-9c07-11d1-f79f-00c04fc2dcd2"</span> -or
+                 <span class="var">$_</span>.ObjectType -eq <span class="str">"1131f6ad-9c07-11d1-f79f-00c04fc2dcd2"</span> } |
+  <span class="cmd-name">Select-Object</span> IdentityReference, ActiveDirectoryRights</code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-2-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Remove User from Privileged Group</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Remove-ADGroupMember</span> -Identity <span class="str">"Domain Admins"</span> -Members <span class="str">"username"</span> -Confirm:$<span class="kw">false</span>
+<span class="cmt"># Verify removal</span>
+<span class="cmd-name">Get-ADGroupMember</span> -Identity <span class="str">"Domain Admins"</span> | <span class="kw">Where-Object</span> {<span class="var">$_</span>.SamAccountName -eq <span class="str">"username"</span>}</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Clear AdminCount & Restore Inherited ACLs</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Reset adminCount for an orphaned account</span>
+<span class="cmd-name">Set-ADUser</span> -Identity <span class="str">"username"</span> -Replace @{adminCount=<span class="str">"0"</span>}
+<span class="cmt"># Re-enable ACL inheritance on the user object</span>
+<span class="var">$user</span> = <span class="cmd-name">Get-ADUser</span> <span class="str">"username"</span>
+<span class="var">$acl</span>  = <span class="cmd-name">Get-Acl</span> <span class="str">"AD:\$($user.DistinguishedName)"</span>
+<span class="var">$acl</span>.SetAccessRuleProtection($<span class="kw">false</span>, $<span class="kw">true</span>)
+<span class="cmd-name">Set-Acl</span> -Path <span class="str">"AD:\$($user.DistinguishedName)"</span> -AclObject <span class="var">$acl</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Remove DCSync Rights from Unauthorized Account</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="var">$domainDN</span> = (<span class="cmd-name">Get-ADDomain</span>).DistinguishedName
+<span class="var">$acl</span> = <span class="cmd-name">Get-Acl</span> <span class="str">"AD:\$domainDN"</span>
+<span class="var">$sid</span> = (<span class="cmd-name">New-Object</span> System.Security.Principal.NTAccount(<span class="str">"DOMAIN\baduser"</span>)).Translate([System.Security.Principal.SecurityIdentifier])
+<span class="var">$acl</span>.Access | <span class="kw">Where-Object</span> {<span class="var">$_</span>.IdentityReference -match <span class="str">"baduser"</span>} | <span class="kw">ForEach-Object</span> {<span class="var">$acl</span>.RemoveAccessRule(<span class="var">$_</span>)}
+<span class="cmd-name">Set-Acl</span> <span class="str">"AD:\$domainDN"</span> <span class="var">$acl</span></code>
+                </div>
+                <div class="cmd-note">⚠ Test in a lab first. Use BloodHound to verify the attack path is closed after applying.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ STEP 3 ══════════ -->
+    <div class="step" data-priority="critical">
+      <div class="step-num-col">
+        <div class="step-num" data-step="3" title="Click to expand commands">
+          <div class="ring"></div>03
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-critical">Critical</span>
+            <span class="step-title">Account Hygiene Review</span>
+          </div>
+          <div class="step-desc">Identify stale, misconfigured, or attack-susceptible accounts. AS-REP Roasting and Kerberoasting begin here.</div>
+          <div class="check-items">
+            <span class="check-item">Stale Accounts (90+ days)</span><span class="check-item">Passwords Never Expire</span>
+            <span class="check-item">Pre-Auth Disabled (AS-REP)</span><span class="check-item">SPN Accounts (Kerberoast)</span>
+            <span class="check-item">krbtgt Last Reset Date</span><span class="check-item">Password Not Required</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">Get-ADUser</span><span class="tool-badge">PingCastle</span><span class="tool-badge">Purple Knight</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-3">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="3" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="3" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-3-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Find Stale Accounts (90+ days)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="var">$cutoff</span> = (<span class="cmd-name">Get-Date</span>).AddDays(-90)
+<span class="cmd-name">Get-ADUser</span> -Filter {Enabled -eq $<span class="kw">true</span> -and LastLogonDate -lt <span class="var">$cutoff</span>} -Properties LastLogonDate,PasswordLastSet |
+  <span class="cmd-name">Select-Object</span> Name, SamAccountName, LastLogonDate, PasswordLastSet |
+  <span class="cmd-name">Sort-Object</span> LastLogonDate</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Find AS-REP Roastable Accounts (Pre-Auth Disabled)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Get-ADUser</span> -Filter {DoesNotRequirePreAuth -eq $<span class="kw">true</span>} -Properties DoesNotRequirePreAuth,MemberOf |
+  <span class="cmd-name">Select-Object</span> Name, SamAccountName, Enabled, MemberOf</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Find Kerberoastable Accounts (SPNs)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Get-ADUser</span> -Filter {ServicePrincipalName -ne <span class="str">"$null"</span>} -Properties ServicePrincipalName, PasswordLastSet, MemberOf |
+  <span class="cmd-name">Select-Object</span> Name, SamAccountName, ServicePrincipalName, PasswordLastSet |
+  <span class="cmd-name">Sort-Object</span> PasswordLastSet</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check krbtgt Password Age</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Get-ADUser</span> krbtgt -Properties PasswordLastSet, PasswordNeverExpires |
+  <span class="cmd-name">Select-Object</span> Name, PasswordLastSet, PasswordNeverExpires</code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-3-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Disable Stale Accounts (Bulk)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="var">$cutoff</span> = (<span class="cmd-name">Get-Date</span>).AddDays(-90)
+<span class="cmd-name">Get-ADUser</span> -Filter {Enabled -eq $<span class="kw">true</span> -and LastLogonDate -lt <span class="var">$cutoff</span>} |
+  <span class="kw">ForEach-Object</span> {
+    <span class="cmd-name">Disable-ADAccount</span> -Identity <span class="var">$_</span>
+    <span class="cmd-name">Write-Host</span> <span class="str">"Disabled: $($_.SamAccountName)"</span>
+  }</code>
+                </div>
+                <div class="cmd-note">⚠ Move accounts to a quarantine OU first instead of deleting — retain for 30 days before permanent removal.</div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Re-enable Kerberos Pre-Authentication</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Enable on a single account</span>
+<span class="cmd-name">Set-ADAccountControl</span> -Identity <span class="str">"username"</span> -DoesNotRequirePreAuth $<span class="kw">false</span>
+<span class="cmt"># Enable on ALL affected accounts</span>
+<span class="cmd-name">Get-ADUser</span> -Filter {DoesNotRequirePreAuth -eq $<span class="kw">true</span>} |
+  <span class="cmd-name">Set-ADAccountControl</span> -DoesNotRequirePreAuth $<span class="kw">false</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Reset krbtgt Password (Run TWICE, 10h apart)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Step 1 — generate a new random password and reset</span>
+<span class="var">$newPwd</span> = [System.Web.Security.Membership]::GeneratePassword(64,12)
+<span class="cmd-name">Set-ADAccountPassword</span> -Identity krbtgt -Reset -NewPassword (<span class="cmd-name">ConvertTo-SecureString</span> <span class="var">$newPwd</span> -AsPlainText -Force)
+<span class="cmt"># Wait 10+ hours for replication, then run again</span>
+<span class="cmt"># Step 2 — repeat the above command with a new password</span></code>
+                </div>
+                <div class="cmd-note">⚠ CRITICAL: Must be reset TWICE. First reset invalidates current tickets. Replication propagation window required between resets. Coordinate with service teams — this forces Kerberos ticket renewal domain-wide.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Phase 3 Divider -->
+    <div class="phase-divider">
+      <div class="phase-divider-line"></div>
+      <div class="phase-divider-label">⬡ Phase 3 — Remediation &amp; Hardening</div>
+      <div class="phase-divider-line"></div>
+    </div>
+
+    <!-- ══════════ STEP 4 — INFRASTRUCTURE (MOVED FROM 10) ══════════ -->
+    <div class="step" data-priority="critical">
+      <div class="step-num-col">
+        <div class="step-num" data-step="4" title="Click to expand commands">
+          <div class="ring"></div>04
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-critical">Critical</span>
+            <span class="step-title">Infrastructure Security: LAN / VLAN / EDR</span>
+          </div>
+          <div class="step-desc">Network segmentation and endpoint detection are the last lines of defense when AD is compromised. Validate isolation of Tier 0 assets, lateral movement controls, and EDR coverage on all critical systems.</div>
+          <div class="check-items">
+            <span class="check-item">Tier 0 Network Isolation</span><span class="check-item">VLAN Segmentation</span>
+            <span class="check-item">Firewall Rules (DC ↔ Workstation)</span><span class="check-item">802.1X / NAC Status</span>
+            <span class="check-item">EDR/Sensor Coverage (DC/CA/ADFS)</span><span class="check-item">EDR Health & Reporting</span>
+            <span class="check-item">Jump Box / PAW Access</span><span class="check-item">RDP Restrictions</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">Nmap</span><span class="tool-badge">Test-NetConnection</span><span class="tool-badge">EDR Console</span><span class="tool-badge">Netstat</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-4">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="4" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="4" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-4-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Validate Tier 0 Network Isolation</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Test if Domain Controllers are reachable from workstations on non-standard ports</span>
+<span class="cmd-name">Test-NetConnection</span> -ComputerName <span class="var">DC01</span> -Port 445
+<span class="cmd-name">Test-NetConnection</span> -ComputerName <span class="var">DC01</span> -Port 3389
+<span class="cmd-name">Test-NetConnection</span> -ComputerName <span class="var">DC01</span> -Port 5985
+
+<span class="cmt"># From a standard workstation, attempt SMB share access (should FAIL)</span>
+net use \\<span class="var">DC01</span>\c$ /user:<span class="str">""</span>
+
+<span class="cmt"># Use nmap from external perspective (requires approval)</span>
+nmap -p 88,389,445,3389,5985 <span class="var">DC_IP_RANGE</span></code>
+                </div>
+                <div class="cmd-note">⚠ Only Tier 0 ports (Kerberos 88, LDAP 389, etc.) should be accessible from management VLANs. All other ports should be blocked from workstations.</div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Verify EDR Coverage on Critical Assets</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># List all Domain Controllers, CA servers, ADFS, and check EDR status</span>
+<span class="var">$criticalServers</span> = <span class="cmd-name">Get-ADDomainController</span> | <span class="cmd-name">Select-Object</span> -ExpandProperty Name
+<span class="var">$criticalServers</span> += <span class="str">"CA01"</span>,<span class="str">"ADFS01"</span>  <span class="cmt"># Add your PKI/ADFS servers</span>
+
+<span class="kw">foreach</span> (<span class="var">$server</span> <span class="kw">in</span> <span class="var">$criticalServers</span>) {
+  <span class="cmd-name">Invoke-Command</span> -ComputerName <span class="var">$server</span> -ScriptBlock {
+    <span class="cmt"># Check for common EDR services (CrowdStrike, Defender, SentinelOne, etc.)</span>
+    <span class="cmd-name">Get-Service</span> -Name <span class="str">"CSFalconService"</span>,<span class="str">"WinDefend"</span>,<span class="str">"SentinelAgent"</span>,<span class="str">"Symantec"</span> -ErrorAction SilentlyContinue |
+      <span class="cmd-name">Select-Object</span> Name, Status
+    <span class="cmt"># Check last EDR heartbeat (CrowdStrike example)</span>
+    <span class="cmd-name">Get-ItemProperty</span> -Path <span class="str">"HKLM:\SYSTEM\CurrentControlSet\Services\CSFalconService\Parameters"</span> -Name LastHeartbeatTime -ErrorAction SilentlyContinue
+  }
+}</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check VLAN Segmentation & Firewall Rules</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Export Windows Firewall rules on DCs for review</span>
+<span class="cmd-name">Invoke-Command</span> -ComputerName (<span class="cmd-name">Get-ADDomainController</span>).Name -ScriptBlock {
+  <span class="cmd-name">Get-NetFirewallRule</span> -Enabled True |
+    <span class="kw">Where-Object</span> {<span class="var">$_</span>.Direction -eq <span class="str">"Inbound"</span>} |
+    <span class="cmd-name">Get-NetFirewallPortFilter</span> |
+    <span class="cmd-name">Select-Object</span> @{Name=<span class="str">"Computer"</span>;Expression={<span class="var">$env:COMPUTERNAME</span>}},
+                      Protocol, LocalPort
+} | <span class="cmd-name">Export-Csv</span> <span class="str">"DC_Firewall_Ports.csv"</span> -NoTypeInformation
+
+<span class="cmt"># Check if DCs can communicate with workstations on unexpected ports (lateral movement risk)</span>
+<span class="cmd-name">Test-NetConnection</span> -ComputerName <span class="var">WORKSTATION01</span> -Port 445 -ErrorAction SilentlyContinue</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Verify Privileged Access Workstation (PAW) Compliance</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Check if admins are logging in from non-PAW machines (Event ID 4624)</span>
+<span class="cmd-name">Get-WinEvent</span> -FilterHashtable @{LogName=<span class="str">'Security'</span>; ID=4624} -MaxEvents 1000 |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.Message -match <span class="str">"Domain Admins|Enterprise Admins"</span>} |
+  <span class="kw">ForEach-Object</span> {
+    [PSCustomObject]@{
+      Time = <span class="var">$_</span>.TimeCreated
+      Account = [regex]::Match(<span class="var">$_</span>.Message, <span class="str">"Account Name:\s+(\S+)"</span>).Groups[1].Value
+      Workstation = [regex]::Match(<span class="var">$_</span>.Message, <span class="str">"Workstation Name:\s+(\S+)"</span>).Groups[1].Value
+      LogonType = [regex]::Match(<span class="var">$_</span>.Message, <span class="str">"Logon Type:\s+(\d+)"</span>).Groups[1].Value
+    }
+  } | <span class="cmd-name">Export-Csv</span> <span class="str">"AdminLogons.csv"</span> -NoTypeInformation</code>
+                </div>
+                <div class="cmd-note">⚠ Any Domain Admin logon from a non-Tier 0 workstation (Logon Type 2 or 10) indicates a violation of the Tiering Model.</div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-4-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Deploy Firewall Rules to Isolate Tier 0</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Block all inbound RDP to DCs except from management VLAN</span>
+<span class="cmd-name">New-NetFirewallRule</span> -DisplayName <span class="str">"Block RDP from non-Tier0"</span> `
+  -Direction Inbound -Protocol TCP -LocalPort 3389 `
+  -RemoteAddress <span class="str">"!192.168.100.0/24"</span> -Action Block  <span class="cmt"># ! means EXCEPT</span>
+
+<span class="cmt"># Allow only necessary AD ports from trusted management subnets</span>
+<span class="cmd-name">Set-NetFirewallRule</span> -DisplayGroup <span class="str">"Active Directory Domain Controller"</span> `
+  -RemoteAddress <span class="str">"192.168.100.0/24,192.168.200.0/24"</span>  <span class="cmt"># Management VLANs only</span></code>
+                </div>
+                <div class="cmd-note">⚠ Deploy firewall rules via GPO to ensure consistency across all DCs. Test connectivity for replication and management before full enforcement.</div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Remediate Missing EDR Coverage</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Generate list of servers missing EDR for deployment team</span>
+<span class="var">$missingEDR</span> = @()
+<span class="kw">foreach</span> (<span class="var">$server</span> <span class="kw">in</span> (<span class="cmd-name">Get-ADDomainController</span>).Name) {
+  <span class="var">$edr</span> = <span class="cmd-name">Invoke-Command</span> -ComputerName <span class="var">$server</span> -ScriptBlock {
+    <span class="cmd-name">Get-Service</span> -Name <span class="str">"CSFalconService"</span>,<span class="str">"SentinelAgent"</span> -ErrorAction SilentlyContinue
+  } -ErrorAction SilentlyContinue
+  <span class="kw">if</span> (-not <span class="var">$edr</span>) { <span class="var">$missingEDR</span> += <span class="var">$server</span> }
+}
+<span class="var">$missingEDR</span> | <span class="cmd-name">Out-File</span> <span class="str">"Missing_EDR_Servers.txt"</span>
+
+<span class="cmt"># For CrowdStrike, trigger installation via RMM or script</span>
+<span class="cmt"># msiexec /i WindowsSensor.msi CID=XXXXX /quiet /norestart</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Enforce Network Access Control (802.1X) for Domain Members</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Check if computers have 802.1X supplicant enabled via GPO</span>
+<span class="cmd-name">Get-GPO</span> -All | <span class="kw">ForEach-Object</span> {
+  <span class="var">$report</span> = <span class="cmd-name">Get-GPOReport</span> -Guid <span class="var">$_</span>.Id -ReportType XML
+  <span class="kw">if</span> (<span class="var">$report</span> -match <span class="str">"WiredAutoConfig"</span>) {
+    [PSCustomObject]@{GPO=<span class="var">$_</span>.DisplayName; Setting=<span class="str">"802.1X Configured"</span>}
+  }
+}
+
+<span class="cmt"># Enable 802.1X via GPO: Computer Config > Policies > Windows Settings</span>
+<span class="cmt">> Security Settings > Wired Network (IEEE 802.3) Policies</span>
+<span class="cmt"># Create policy with "Enable use of IEEE 802.1X authentication"</span></code>
+                </div>
+                <div class="cmd-note">⚠ 802.1X prevents rogue devices from physically connecting to the network. Requires PKI and RADIUS infrastructure.</div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Configure EDR for Critical Alerting on AD Events</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Example: CrowdStrike custom IOC to alert on DCSync attempts</span>
+<span class="cmt"># Add to EDR console:</span>
+<span class="cmt"># - Event: Directory Service Access (4662)</span>
+<span class="cmt"># - Object Type: domainDNS</span>
+<span class="cmt"># - Access Mask: Control Access (DS-Replication-Get-Changes)</span>
+
+<span class="cmt"># Example: SentinelOne threat hunting query for Kerberoasting</span>
+<span class="cmt"># EventType = "Kerberos Service Ticket Request"</span>
+<span class="cmt"># Ticket Options contains "RC4"</span>
+<span class="cmt"># Count > 50 from single source in 5 minutes</span></code>
+                </div>
+                <div class="cmd-note">⚠ Coordinate with SOC team to ensure these alerts are tuned and not generating noise. Test with red team exercises.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ STEP 5 ══════════ -->
+    <div class="step" data-priority="high">
+      <div class="step-num-col">
+        <div class="step-num" data-step="5" title="Click to expand commands">
+          <div class="ring"></div>05
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-high">High</span>
+            <span class="step-title">ACL & Delegation Review</span>
+          </div>
+          <div class="step-desc">Non-admin accounts with write access to privileged AD objects represent critical privilege escalation vectors exploited by modern attackers.</div>
+          <div class="check-items">
+            <span class="check-item">GenericAll / GenericWrite</span><span class="check-item">WriteOwner / WriteDACL</span>
+            <span class="check-item">AllExtendedRights</span><span class="check-item">AdminSDHolder ACLs</span>
+            <span class="check-item">DC OU Permissions</span><span class="check-item">Attack Path to DA</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">BloodHound</span><span class="tool-badge">ADACLScanner</span><span class="tool-badge">Get-Acl</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-5">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="5" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="5" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-5-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Enumerate ACLs on Domain Object</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="var">$domainDN</span> = (<span class="cmd-name">Get-ADDomain</span>).DistinguishedName
+(<span class="cmd-name">Get-Acl</span> <span class="str">"AD:\$domainDN"</span>).Access |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.IdentityReference -notmatch <span class="str">"BUILTIN|NT AUTHORITY|Domain Admins|Enterprise Admins"</span>} |
+  <span class="cmd-name">Select-Object</span> IdentityReference, ActiveDirectoryRights, AccessControlType |
+  <span class="cmd-name">Format-Table</span> -AutoSize</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check AdminSDHolder ACLs</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="var">$adminSDDN</span> = <span class="str">"CN=AdminSDHolder,CN=System,$((Get-ADDomain).DistinguishedName)"</span>
+(<span class="cmd-name">Get-Acl</span> <span class="str">"AD:\$adminSDDN"</span>).Access |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.IdentityReference -notmatch <span class="str">"BUILTIN|NT AUTHORITY|Domain Admins|Enterprise"</span>} |
+  <span class="cmd-name">Select-Object</span> IdentityReference, ActiveDirectoryRights</code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-5-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Remove Dangerous ACE from AD Object</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="var">$targetDN</span> = (<span class="cmd-name">Get-ADDomain</span>).DistinguishedName
+<span class="var">$acl</span> = <span class="cmd-name">Get-Acl</span> <span class="str">"AD:\$targetDN"</span>
+<span class="var">$badIdentity</span> = <span class="str">"DOMAIN\baduser"</span>
+<span class="var">$acl</span>.Access |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.IdentityReference -eq <span class="var">$badIdentity</span>} |
+  <span class="kw">ForEach-Object</span> { <span class="var">$acl</span>.RemoveAccessRule(<span class="var">$_</span>) }
+<span class="cmd-name">Set-Acl</span> <span class="str">"AD:\$targetDN"</span> <span class="var">$acl</span></code>
+                </div>
+                <div class="cmd-note">⚠ Always back up the ACL before modification: (Get-Acl "AD:\$targetDN").Access | Export-Csv backup_acl.csv</div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Clean AdminSDHolder Template</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Remove unauthorized ACE from AdminSDHolder (SDProp will propagate within 60 min)</span>
+<span class="var">$sdDN</span> = <span class="str">"CN=AdminSDHolder,CN=System,$((Get-ADDomain).DistinguishedName)"</span>
+<span class="var">$acl</span>  = <span class="cmd-name">Get-Acl</span> <span class="str">"AD:\$sdDN"</span>
+<span class="var">$acl</span>.Access | <span class="kw">Where-Object</span> {<span class="var">$_</span>.IdentityReference -eq <span class="str">"DOMAIN\baduser"</span>} |
+  <span class="kw">ForEach-Object</span> {<span class="var">$acl</span>.RemoveAccessRule(<span class="var">$_</span>)}
+<span class="cmd-name">Set-Acl</span> <span class="str">"AD:\$sdDN"</span> <span class="var">$acl</span>
+<span class="cmt"># Force immediate SDProp propagation (optional)</span>
+<span class="cmd-name">Invoke-Command</span> -ComputerName <span class="var">$PDC</span> -ScriptBlock {
+  [adsisearcher]<span class="str">""</span> | <span class="kw">ForEach-Object</span> {
+    <span class="var">$_</span>.FindOne().GetDirectoryEntry().InvokeSet(<span class="str">"FixUpInheritance"</span>,<span class="str">"TRUE"</span>)
+  }
+}</code>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ STEP 6 ══════════ -->
+    <div class="step" data-priority="high">
+      <div class="step-num-col">
+        <div class="step-num" data-step="6" title="Click to expand commands">
+          <div class="ring"></div>06
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-high">High</span>
+            <span class="step-title">Authentication & Protocol Security</span>
+          </div>
+          <div class="step-desc">Legacy protocols enable NTLM relay, Pass-the-Hash, and credential downgrade attacks. Every enabled legacy protocol is an open attack channel.</div>
+          <div class="check-items">
+            <span class="check-item">NTLM Restrictions</span><span class="check-item">NTLMv1 Disabled</span>
+            <span class="check-item">LM Auth Level = 5</span><span class="check-item">LDAP Signing</span>
+            <span class="check-item">SMB Signing on DCs</span><span class="check-item">DES Kerberos Disabled</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">PingCastle</span><span class="tool-badge">Purple Knight</span><span class="tool-badge">GPO Review</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-6">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="6" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="6" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-6-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check LM Authentication Level on DCs</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Check current LM auth level (should be 5)</span>
+<span class="cmd-name">Get-ItemProperty</span> -Path <span class="str">"HKLM:\SYSTEM\CurrentControlSet\Control\Lsa"</span> -Name LmCompatibilityLevel
+<span class="cmt"># Check on all DCs</span>
+<span class="cmd-name">Get-ADDomainController</span> -Filter * | <span class="kw">ForEach-Object</span> {
+  <span class="cmd-name">Invoke-Command</span> -ComputerName <span class="var">$_</span>.Name -ScriptBlock {
+    <span class="cmd-name">Get-ItemProperty</span> <span class="str">"HKLM:\SYSTEM\CurrentControlSet\Control\Lsa"</span> | <span class="cmd-name">Select-Object</span> LmCompatibilityLevel
+  }
+}</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check LDAP Signing & Channel Binding</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># LDAP Signing: 0=None, 1=Negotiate, 2=Required</span>
+<span class="cmd-name">Get-ItemProperty</span> <span class="str">"HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters"</span> -Name <span class="str">"LDAPServerIntegrity"</span>
+<span class="cmt"># Channel Binding: 0=Never, 1=When Supported, 2=Always</span>
+<span class="cmd-name">Get-ItemProperty</span> <span class="str">"HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters"</span> -Name <span class="str">"LdapEnforceChannelBinding"</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check SMB Signing</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Get-SmbServerConfiguration</span> | <span class="cmd-name">Select-Object</span> RequireSecuritySignature, EnableSecuritySignature
+<span class="cmd-name">Get-SmbClientConfiguration</span> | <span class="cmd-name">Select-Object</span> RequireSecuritySignature</code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-6-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Set LM Auth Level to 5 (NTLMv2 Only)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Apply via registry (or push via GPO — recommended)</span>
+<span class="cmd-name">Set-ItemProperty</span> -Path <span class="str">"HKLM:\SYSTEM\CurrentControlSet\Control\Lsa"</span> -Name LmCompatibilityLevel -Value 5
+<span class="cmt"># GPO Path: Computer Config > Windows Settings > Security Settings</span>
+<span class="cmt"># > Local Policies > Security Options</span>
+<span class="cmt"># > "Network security: LAN Manager authentication level" = 5</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Enforce LDAP Signing & Channel Binding</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Enforce LDAP signing (value 2 = Required)</span>
+<span class="cmd-name">Set-ItemProperty</span> <span class="str">"HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters"</span> -Name <span class="str">"LDAPServerIntegrity"</span> -Value 2
+<span class="cmt"># Enforce Channel Binding (value 2 = Always)</span>
+<span class="cmd-name">Set-ItemProperty</span> <span class="str">"HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters"</span> -Name <span class="str">"LdapEnforceChannelBinding"</span> -Value 2</code>
+                </div>
+                <div class="cmd-note">⚠ Before enforcing, audit LDAP clients using Event ID 2886/2887 in Directory Service log. Non-compliant applications will break.</div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Require SMB Signing on DCs</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Set-SmbServerConfiguration</span> -RequireSecuritySignature $<span class="kw">true</span> -EnableSecuritySignature $<span class="kw">true</span> -Force
+<span class="cmt"># Via GPO (preferred): Computer Config > Windows Settings</span>
+<span class="cmt">> Security Settings > Local Policies > Security Options</span>
+<span class="cmt">> "Microsoft network server: Digitally sign communications (always)" = Enabled</span></code>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ STEP 7 ══════════ -->
+    <div class="step" data-priority="high">
+      <div class="step-num-col">
+        <div class="step-num" data-step="7" title="Click to expand commands">
+          <div class="ring"></div>07
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-high">High</span>
+            <span class="step-title">Group Policy (GPO) Review</span>
+          </div>
+          <div class="step-desc">Orphaned, conflicting, or permissive GPOs can silently disable security controls across the entire domain — often without anyone noticing.</div>
+          <div class="check-items">
+            <span class="check-item">Orphaned GPOs</span><span class="check-item">User Rights Assignments</span>
+            <span class="check-item">Default Domain Policy</span><span class="check-item">Firewall / Defender Disabled</span>
+            <span class="check-item">UAC Settings</span><span class="check-item">Inheritance Blocking</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">GPMC</span><span class="tool-badge">Get-GPO</span><span class="tool-badge">MS SCT Baseline</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-7">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="7" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="7" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-7-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Find Orphaned GPOs (No Links)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Get-GPO</span> -All | <span class="kw">Where-Object</span> {
+  (<span class="cmd-name">Get-GPOReport</span> -Guid <span class="var">$_</span>.Id -ReportType XML) -notmatch <span class="str">"&lt;LinksTo&gt;"</span>
+} | <span class="cmd-name">Select-Object</span> DisplayName, CreationTime, ModificationTime</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Export All GPO Settings for Review</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Get-GPO</span> -All | <span class="kw">ForEach-Object</span> {
+  <span class="cmd-name">Get-GPOReport</span> -Guid <span class="var">$_</span>.Id -ReportType HTML -Path <span class="str">"C:\GPOReports\$($_.DisplayName).html"</span>
+}</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check OUs with Blocked Inheritance</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Get-ADOrganizationalUnit</span> -Filter * -Properties gpOptions |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.gpOptions -eq 1} |
+  <span class="cmd-name">Select-Object</span> Name, DistinguishedName</code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-7-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Backup & Remove Orphaned GPO</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Backup first</span>
+<span class="cmd-name">Backup-GPO</span> -Name <span class="str">"OrphanedGPOName"</span> -Path <span class="str">"C:\GPOBackups"</span>
+<span class="cmt"># Then remove</span>
+<span class="cmd-name">Remove-GPO</span> -Name <span class="str">"OrphanedGPOName"</span> -Confirm:$<span class="kw">false</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Import Microsoft Security Baseline GPO</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># After downloading MS Security Compliance Toolkit</span>
+<span class="cmt"># Import baseline backup into a new GPO</span>
+<span class="cmd-name">New-GPO</span> -Name <span class="str">"SEC-Baseline-DomainControllers"</span>
+<span class="cmd-name">Import-GPO</span> -BackupGpoName <span class="str">"MSFT Windows Server 2022 - Domain Controller"</span> `
+           -TargetName <span class="str">"SEC-Baseline-DomainControllers"</span> `
+           -Path <span class="str">"C:\SCT\GP Objects"</span>
+<span class="cmt"># Link to Domain Controllers OU</span>
+<span class="cmd-name">New-GPLink</span> -Name <span class="str">"SEC-Baseline-DomainControllers"</span> -Target <span class="str">"OU=Domain Controllers,DC=corp,DC=local"</span></code>
+                </div>
+                <div class="cmd-note">⚠ Test baseline on a non-production DC first. Some baseline settings may require application compatibility review.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ STEP 8 — NEW RANSOMWARE ANOMALIES PHASE ══════════ -->
+    <div class="step" data-priority="high">
+      <div class="step-num-col">
+        <div class="step-num" data-step="8" title="Click to expand commands">
+          <div class="ring"></div>08
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-high">High</span>
+            <span class="step-title">Ransomware Anomalies & Detection</span>
+          </div>
+          <div class="step-desc">Identify early indicators of ransomware activity including mass file modifications, shadow copy deletion, abnormal encryption patterns, and scheduled task abuse.</div>
+          <div class="check-items">
+            <span class="check-item">Shadow Copy Deletion Events</span><span class="check-item">Mass File Extension Changes</span>
+            <span class="check-item">Suspicious Scheduled Tasks</span><span class="check-item">VSSAdmin Usage</span>
+            <span class="check-item">SMB Enumeration Spikes</span><span class="check-item">PsExec / WMI Lateral Movement</span>
+            <span class="check-item">Ransomware Notes Creation</span><span class="check-item">Backup Service Stopped</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">Event Logs</span><span class="tool-badge">Sysmon</span><span class="tool-badge">EDR Queries</span><span class="tool-badge">KAPE</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-8">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="8" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="8" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-8-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Detect Shadow Copy Deletion (VSS Administration)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Check for VSS admin events (Event ID 8210 - VSS deletion)</span>
+<span class="cmd-name">Get-WinEvent</span> -FilterHashtable @{LogName=<span class="str">'Application'</span>; ID=8210} -MaxEvents 100 |
+  <span class="cmd-name">Select-Object</span> TimeCreated, Message
+
+<span class="cmt"># Check for vssadmin.exe execution (Sysmon Event ID 1 if enabled)</span>
+<span class="cmd-name">Get-WinEvent</span> -FilterHashtable @{LogName=<span class="str">'Microsoft-Windows-Sysmon/Operational'</span>; ID=1} -MaxEvents 1000 |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.Message -match <span class="str">"vssadmin"</span>} |
+  <span class="cmd-name">Select-Object</span> TimeCreated, Message
+
+<span class="cmt"># Check for wmic shadowcopy delete</span>
+<span class="cmd-name">Get-WinEvent</span> -FilterHashtable @{LogName=<span class="str">'Security'</span>; ID=4688} -MaxEvents 1000 |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.Message -match <span class="str">"wmic.*shadowcopy.*delete"</span>} |
+  <span class="cmd-name">Select-Object</span> TimeCreated, Message</code>
+                </div>
+                <div class="cmd-note">⚠ Mass shadow copy deletion is one of the strongest indicators of imminent ransomware execution. Alert immediately on any vssadmin delete commands.</div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Identify Mass File Encryption / Renaming</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Look for mass file extension changes (Sysmon Event ID 11 - FileCreate)</span>
+<span class="cmd-name">Get-WinEvent</span> -FilterHashtable @{LogName=<span class="str">'Microsoft-Windows-Sysmon/Operational'</span>; ID=11} -MaxEvents 5000 |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.Message -match <span class="str">"\.locked|\.encrypted|\.crypt|\.ryk|\.zepto|\.cerber"</span>} |
+  <span class="cmd-name">Select-Object</span> TimeCreated,
+    @{Name=<span class="str">"TargetFile"</span>;Expression={
+      [regex]::Match(<span class="var">$_</span>.Message, <span class="str">"TargetFilename:\s+(\S+)"</span>).Groups[1].Value
+    }}
+
+<span class="cmt"># Check for ransom notes (Event ID 11 for file creation)</span>
+<span class="cmd-name">Get-WinEvent</span> -FilterHashtable @{LogName=<span class="str">'Microsoft-Windows-Sysmon/Operational'</span>; ID=11} -MaxEvents 5000 |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.Message -match <span class="str">"README.*\.txt|DECRYPT.*\.txt|HELP.*\.html|RECOVER.*\.txt"</span>} |
+  <span class="cmd-name">Select-Object</span> TimeCreated, Message</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Detect Lateral Movement & Ransomware Deployment</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># PsExec usage (Event ID 4688 - Process Creation)</span>
+<span class="cmd-name">Get-WinEvent</span> -FilterHashtable @{LogName=<span class="str">'Security'</span>; ID=4688} -MaxEvents 1000 |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.Message -match <span class="str">"psexec"</span> -or <span class="var">$_</span>.Message -match <span class="str">"PSEXESVC"</span>} |
+  <span class="cmd-name">Select-Object</span> TimeCreated, Message
+
+<span class="cmt"># WMI lateral movement (Event ID 4688 for wmic /node)</span>
+<span class="cmd-name">Get-WinEvent</span> -FilterHashtable @{LogName=<span class="str">'Security'</span>; ID=4688} -MaxEvents 1000 |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.Message -match <span class="str">"wmic.*/node:"</span> -or <span class="var">$_</span>.Message -match <span class="str">"wmic.*/user:"</span>} |
+  <span class="cmd-name">Select-Object</span> TimeCreated, Message
+
+<span class="cmt"># Check for stopping backup services (Event ID 7036 - Service status change)</span>
+<span class="cmd-name">Get-WinEvent</span> -FilterHashtable @{LogName=<span class="str">'System'</span>; ID=7036} -MaxEvents 500 |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.Message -match <span class="str">"Backup|VSS|Volume Shadow Copy"</span> -and
+                <span class="var">$_</span>.Message -match <span class="str">"stopped"</span>} |
+  <span class="cmd-name">Select-Object</span> TimeCreated, Message</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Identify Suspicious Scheduled Tasks</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># List all scheduled tasks across domain (requires permissions)</span>
+<span class="cmd-name">Get-ScheduledTask</span> | <span class="kw">Where-Object</span> {<span class="var">$_</span>.State -eq <span class="str">"Ready"</span>} |
+  <span class="cmd-name">Select-Object</span> TaskName, TaskPath, State, Actions
+
+<span class="cmt"># Check for suspicious task creation (Event ID 4698 - Scheduled task created)</span>
+<span class="cmd-name">Get-WinEvent</span> -FilterHashtable @{LogName=<span class="str">'Security'</span>; ID=4698} -MaxEvents 500 |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.Message -match <span class="str">"TaskContent"</span>} |
+  <span class="cmd-name">Select-Object</span> TimeCreated, Message
+
+<span class="cmt"># Look for tasks running from temp directories or with encoded commands</span>
+<span class="cmd-name">Get-ScheduledTask</span> | <span class="kw">ForEach-Object</span> {
+  <span class="var">$action</span> = <span class="var">$_</span>.Actions | <span class="kw">Where-Object</span> {<span class="var">$_</span>.Execute -match <span class="str">"powershell|cmd|wscript"</span>}
+  <span class="kw">if</span> (<span class="var">$action</span> -and <span class="var">$action</span>.Arguments -match <span class="str">"-enc|-e |-encodedcommand"</span>) {
+    [PSCustomObject]@{
+      TaskName = <span class="var">$_</span>.TaskName
+      Execute = <span class="var">$action</span>.Execute
+      Arguments = <span class="var">$action</span>.Arguments
+    }
+  }
+}</code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-8-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Harden Against Shadow Copy Deletion</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Restrict vssadmin.exe execution via Software Restriction Policies/AppLocker</span>
+<span class="cmt"># Block vssadmin.exe for non-admin users via GPO:</span>
+<span class="cmt"># Computer Config > Policies > Windows Settings > Security Settings</span>
+<span class="cmt"># > Software Restriction Policies > Additional Rules</span>
+<span class="cmt"># Add Path Rule: %SystemRoot%\System32\vssadmin.exe - Security Level: Disallowed</span>
+
+<span class="cmt"># Monitor and alert on VSS deletion (create scheduled task to check VSS status)</span>
+<span class="cmd-name">Register-ScheduledTask</span> -TaskName <span class="str">"Monitor VSS Snapshots"</span> -Trigger (
+  <span class="cmd-name">New-ScheduledTaskTrigger</span> -Daily -At <span class="str">"00:00"</span>
+) -Action (
+  <span class="cmd-name">New-ScheduledTaskAction</span> -Execute <span class="str">"powershell.exe"</span> -Argument <span class="str">"
+    <span class="var">$snapshots</span> = vssadmin list shadows
+    <span class="kw">if</span> (<span class="var">$snapshots</span> -match <span class="str">'No items found'</span>) {
+      Write-EventLog -LogName Application -Source 'SecurityMonitor' -EventId 1001 -Message 'WARNING: No VSS snapshots found - possible ransomware activity'
+    }
+  "</span>
+)</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Deploy File Screening & Ransomware Protection</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Enable Controlled Folder Access (Windows Defender Exploit Guard)</span>
+<span class="cmt"># Via GPO: Computer Config > Admin Templates > Windows Components</span>
+<span class="cmt"># > Microsoft Defender Antivirus > Microsoft Defender Exploit Guard</span>
+<span class="cmt"># > Controlled Folder Access = Enabled</span>
+
+<span class="cmt"># Configure file server resource manager (FSRM) to block ransomware extensions</span>
+<span class="cmd-name">New-FsrmFileGroup</span> -Name <span class="str">"Ransomware Extensions"</span> -IncludePattern @(
+  <span class="str">"*.locked"</span>, <span class="str">"*.encrypted"</span>, <span class="str">"*.crypt"</span>, <span class="str">"*.ryk"</span>, <span class="str">"*.zepto"</span>, <span class="str">"*.cerber"</span>
+)
+
+<span class="cmd-name">New-FsrmFileScreen</span> -Path <span class="str">"D:\Shares"</span> -Description <span class="str">"Block Ransomware Extensions"</span> `
+  -IncludeGroup @(<span class="str">"Ransomware Extensions"</span>) -Active $<span class="kw">true</span> -Notification @(
+    <span class="cmd-name">New-FsrmAction</span> -Type Email -MailTo <span class="str">"<a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="50393e363f102336353f352c213f">[email&#160;protected]</a>"</span> -Subject <span class="str">"Ransomware Blocked"</span>
+  )</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Implement Ransomware Response Runbook</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Isolate infected machine immediately</span>
+<span class="cmd-name">Get-NetAdapter</span> | <span class="cmd-name">Disable-NetAdapter</span> -Confirm:$<span class="kw">false</span>
+
+<span class="cmt"># Block ransomware C2 domains via firewall (if identified)</span>
+<span class="cmd-name">New-NetFirewallRule</span> -DisplayName <span class="str">"Block Ransomware C2"</span> `
+  -Direction Outbound -Action Block -RemoteAddress <span class="str">"185.130.5.133,5.45.75.236"</span>
+
+<span class="cmt"># Capture memory for forensics</span>
+.\DumpIt.exe /quiet /prefix <span class="str">"ransomware_$(Get-Date -Format yyyyMMdd_HHmm)"</span>
+
+<span class="cmt"># Check for SMBv1 enablement (used by many ransomware variants)</span>
+<span class="cmd-name">Disable-WindowsOptionalFeature</span> -Online -FeatureName SMB1Protocol</code>
+                </div>
+                <div class="cmd-note">⚠ This runbook should be pre-approved and tested. In a real ransomware event, every second counts. Automate isolation where possible.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ STEP 9 ══════════ -->
+    <div class="step" data-priority="high">
+      <div class="step-num-col">
+        <div class="step-num" data-step="9" title="Click to expand commands">
+          <div class="ring"></div>09
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-high">High</span>
+            <span class="step-title">Domain Controller Hardening</span>
+          </div>
+          <div class="step-desc">DCs are crown jewels. Their full compromise equals full domain compromise. Each DC must be individually reviewed for OS posture, exposed services, and local access controls.</div>
+          <div class="check-items">
+            <span class="check-item">OS Patch Level</span><span class="check-item">Local Admin Members</span>
+            <span class="check-item">Running Services</span><span class="check-item">Credential Guard</span>
+            <span class="check-item">Protected Users Group</span><span class="check-item">LAPS Deployment</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">RSAT</span><span class="tool-badge">Sysinternals</span><span class="tool-badge">Purple Knight</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-9">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="9" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="9" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-9-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check OS Version & Patch Status on All DCs</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Get-ADDomainController</span> -Filter * | <span class="kw">ForEach-Object</span> {
+  <span class="cmd-name">Invoke-Command</span> -ComputerName <span class="var">$_</span>.Name -ScriptBlock {
+    <span class="cmd-name">Get-WmiObject</span> Win32_OperatingSystem | <span class="cmd-name">Select-Object</span> Caption, Version, LastBootUpTime
+    <span class="cmd-name">Get-HotFix</span> | <span class="cmd-name">Sort-Object</span> InstalledOn -Descending | <span class="cmd-name">Select-Object</span> -First 5
+  }
+}</code>
+                </div>
+              </div>
+             
+              <div class="cmd-section">
+                <div class="cmd-section-title">Verify LAPS Deployment</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Check LAPS schema extension exists</span>
+<span class="cmd-name">Get-ADObject</span> -SearchBase ((<span class="cmd-name">Get-ADRootDSE</span>).schemaNamingContext) -Filter {Name -like <span class="str">"ms-Mcs-AdmPwd*"</span>}
+<span class="cmt"># Check which computers have LAPS password set</span>
+<span class="cmd-name">Get-ADComputer</span> -Filter * -Properties ms-Mcs-AdmPwdExpirationTime |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.<span class="str">"ms-Mcs-AdmPwdExpirationTime"</span> -eq <span class="var">$null</span>} |
+  <span class="cmd-name">Select-Object</span> Name</code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-9-remediate">
+              
+              <div class="cmd-section">
+                <div class="cmd-section-title">Add Tier 0 Accounts to Protected Users Group</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Add all DA members to Protected Users</span>
+<span class="cmd-name">Get-ADGroupMember</span> <span class="str">"Domain Admins"</span> | <span class="kw">ForEach-Object</span> {
+  <span class="cmd-name">Add-ADGroupMember</span> -Identity <span class="str">"Protected Users"</span> -Members <span class="var">$_</span>
+}
+<span class="cmt"># Protected Users: no NTLM, no DES/RC4 Kerberos, no unconstrained delegation, tickets expire in 4h</span></code>
+                </div>
+                <div class="cmd-note">⚠ Test impact on service accounts first — Protected Users cannot use NTLM, Kerberos delegation, or cached credentials. Will break misconfigured services.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ STEP 10 ══════════ -->
+    <div class="step" data-priority="medium">
+      <div class="step-num-col">
+        <div class="step-num" data-step="10" title="Click to expand commands">
+          <div class="ring"></div>10
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-medium">Medium</span>
+            <span class="step-title">Logging & Monitoring Coverage</span>
+          </div>
+          <div class="step-desc">Without proper audit policy and SIEM forwarding, adversary activity is completely invisible. Advanced Audit Policy must override default settings.</div>
+          <div class="check-items">
+            <span class="check-item">Advanced Audit Policy</span><span class="check-item">SIEM Forwarding</span>
+            <span class="check-item">Log Retention Policy</span><span class="check-item">Key Event IDs</span>
+            <span class="check-item">4768/4769 Kerberos</span><span class="check-item">4662 Object Access</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">auditpol</span><span class="tool-badge">WEF</span><span class="tool-badge">Sysmon</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-10">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="10" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="10" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-10-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check Current Audit Policy Subcategories</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># View all audit subcategory settings</span>
+auditpol /get /category:*
+<span class="cmt"># Export to file for review</span>
+auditpol /get /category:* /r > C:\audit_policy_review.csv</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check Log Size & Retention Settings</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmd-name">Get-WinEvent</span> -ListLog Security | <span class="cmd-name">Select-Object</span> LogName, MaximumSizeInBytes, LogMode, RecordCount
+<span class="cmd-name">Get-WinEvent</span> -ListLog <span class="str">"Directory Service"</span> | <span class="cmd-name">Select-Object</span> LogName, MaximumSizeInBytes, LogMode</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Verify WEF Subscription (Log Forwarding)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code>wecutil es
+<span class="cmt"># Check specific subscription details</span>
+wecutil gs <span class="str">"SubscriptionName"</span>
+<span class="cmt"># Check Windows Remote Management service</span>
+<span class="cmd-name">Get-Service</span> WinRM | <span class="cmd-name">Select-Object</span> Status, StartType</code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-10-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Apply Recommended Audit Policy via auditpol</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Logon Events</span>
+auditpol /set /subcategory:<span class="str">"Logon"</span> /success:enable /failure:enable
+auditpol /set /subcategory:<span class="str">"Account Lockout"</span> /success:enable /failure:enable
+<span class="cmt"># Privilege Use</span>
+auditpol /set /subcategory:<span class="str">"Sensitive Privilege Use"</span> /success:enable /failure:enable
+<span class="cmt"># Object Access</span>
+auditpol /set /subcategory:<span class="str">"Directory Service Access"</span> /success:enable /failure:enable
+auditpol /set /subcategory:<span class="str">"Directory Service Changes"</span> /success:enable /failure:enable
+<span class="cmt"># Account Management</span>
+auditpol /set /subcategory:<span class="str">"User Account Management"</span> /success:enable /failure:enable
+auditpol /set /subcategory:<span class="str">"Security Group Management"</span> /success:enable /failure:enable
+<span class="cmt"># Kerberos</span>
+auditpol /set /subcategory:<span class="str">"Kerberos Authentication Service"</span> /success:enable /failure:enable
+auditpol /set /subcategory:<span class="str">"Kerberos Service Ticket Operations"</span> /success:enable /failure:enable</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Increase Security Log Maximum Size</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Set Security log to 4GB, retain old events</span>
+<span class="cmd-name">Limit-EventLog</span> -LogName Security -MaximumSize 4GB -OverflowAction OverwriteOlder
+<span class="cmt"># Or via GPO: Computer Config > Windows Settings > Security Settings</span>
+<span class="cmt">> Event Log > Maximum security log size = 4194304 KB</span>
+<span class="cmt">> Retention method = Overwrite events as needed</span></code>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ STEP 11 ══════════ -->
+    <div class="step" data-priority="standard">
+      <div class="step-num-col">
+        <div class="step-num" data-step="11" title="Click to expand commands">
+          <div class="ring"></div>11
+        </div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-tool">Automated</span>
+            <span class="step-title">Automated Scoring & Attack Path Mapping</span>
+          </div>
+          <div class="step-desc">Run automated tools last to produce a baseline risk score and map full attack chains. PingCastle scores serve as the before/after remediation metric.</div>
+          <div class="check-items">
+            <span class="check-item">PingCastle Risk Score</span><span class="check-item">Purple Knight Score</span>
+            <span class="check-item">BloodHound Attack Paths</span><span class="check-item">Shortest Path to DA</span>
+            <span class="check-item">Export & Preserve Evidence</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">PingCastle</span><span class="tool-badge">Purple Knight</span><span class="tool-badge">BloodHound</span><span class="tool-badge">ADRecon</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-11">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="11" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="11" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-11-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Run PingCastle Health Check</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Run from domain-joined machine (no install needed)</span>
+.\PingCastle.exe --healthcheck --server <span class="var">$env:USERDNSDOMAIN</span>
+<span class="cmt"># Full forest scan</span>
+.\PingCastle.exe --healthcheck --server <span class="var">$env:USERDNSDOMAIN</span> --explore-trust
+<span class="cmt"># Output: HTML report + XML for tracking score over time</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Run BloodHound Data Collection (SharpHound)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Collect all data types</span>
+.\SharpHound.exe --CollectionMethods All --ZipFileName <span class="str">"bloodhound_$(Get-Date -Format yyyyMMdd).zip"</span>
+<span class="cmt"># Import ZIP into BloodHound UI, then run these Cypher queries:</span>
+<span class="cmt"># Shortest path to Domain Admin:</span>
+<span class="cmt"># MATCH p=shortestPath((n)-[*1..]->(m:Group {name:"DOMAIN <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="29686d6460677a696d66646860670765666a6865">[email&#160;protected]</a>"})) RETURN p</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Run ADRecon for Full AD Inventory Report</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Run full ADRecon report (outputs to Excel + CSV)</span>
+<span class="cmd-name">Invoke-Expression</span> (<span class="cmd-name">New-Object</span> Net.WebClient).DownloadString(<span class="str">'https://raw.githubusercontent.com/adrecon/ADRecon/master/ADRecon.ps1'</span>)
+ADRecon -OutputDir C:\ADRecon_Output -OutputType EXCEL
+<span class="cmt"># Or if already downloaded:</span>
+.\ADRecon.ps1 -OutputDir <span class="str">"C:\ADRecon_$(Get-Date -Format yyyyMMdd)"</span></code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-11-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Track PingCastle Score Over Time</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Save baseline XML score for comparison after hardening</span>
+<span class="cmd-name">Copy-Item</span> <span class="str">"ad_hc_corp.local.xml"</span> <span class="str">"baseline_$(Get-Date -Format yyyyMMdd).xml"</span>
+<span class="cmt"># After remediation, run again and compare:</span>
+.\PingCastle.exe --hc-conso <span class="str">"baseline_20240101.xml"</span> <span class="str">"post_remediation.xml"</span>
+<span class="cmt"># Score should drop significantly — lower = better</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Preserve Evidence & Chain of Custody</div>
+                <div class="cmd-block">
+                  <button class="copy-btn" >COPY</button>
+                  <code><span class="cmt"># Hash all output files for integrity verification</span>
+<span class="cmd-name">Get-ChildItem</span> <span class="str">"C:\Assessment_Output"</span> -Recurse | <span class="kw">ForEach-Object</span> {
+  [PSCustomObject]@{
+    File     = <span class="var">$_</span>.FullName
+    SHA256   = (<span class="cmd-name">Get-FileHash</span> <span class="var">$_</span>.FullName -Algorithm SHA256).Hash
+    DateTime = <span class="cmd-name">Get-Date</span> -Format <span class="str">"yyyy-MM-dd HH:mm:ss"</span>
+  }
+} | <span class="cmd-name">Export-Csv</span> <span class="str">"C:\Assessment_Output\evidence_manifest.csv"</span> -NoTypeInformation</code>
+                </div>
+                <div class="cmd-note">⚠ Store the evidence manifest and all output files in an encrypted, access-controlled location. This is your audit trail.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ PHASE DIVIDER: PHASE 2 ══════════ -->
+    <div class="phase-divider">
+      <div class="phase-divider-line"></div>
+      <div class="phase-divider-label">⬡ Phase 2 — Analysis &amp; Gap Identification</div>
+      <div class="phase-divider-line"></div>
+    </div>
+
+    <!-- ══════════ STEP 12 — ANALYSIS & GAP IDENTIFICATION ══════════ -->
+    <div class="step" data-priority="standard">
+      <div class="step-num-col">
+        <div class="step-num" data-step="12" title="Click to expand commands">
+          <div class="ring"></div>12
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-info">Analysis</span>
+            <span class="step-title">Tool Output Review & Gap Analysis</span>
+          </div>
+          <div class="step-desc">Thoroughly review all data collected in Phase 1 to identify vulnerabilities and prioritize findings. Synthesize PingCastle, BloodHound, Purple Knight outputs with manual review findings. Develop a structured remediation plan with owners and timelines.</div>
+          <div class="check-items">
+            <span class="check-item">PingCastle Score & IoEs/IoCs</span>
+            <span class="check-item">BloodHound Attack Paths to DA</span>
+            <span class="check-item">Purple Knight Findings</span>
+            <span class="check-item">Manual Review Integration</span>
+            <span class="check-item">Severity Prioritization (Critical/High/Medium/Low)</span>
+            <span class="check-item">Remediation Plan with Owners</span>
+            <span class="check-item">Rollback Plans Defined</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">PingCastle</span><span class="tool-badge">BloodHound GUI</span><span class="tool-badge">Purple Knight</span><span class="tool-badge">Excel/Tracking</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-12">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="12" data-panel="assess">▶ ANALYZE</div>
+              <div class="cmd-tab" data-step="12" data-panel="remediate">⚙ PLAN</div>
+            </div>
+            <div class="cmd-panel active" id="panel-12-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Prioritization Framework</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># CRITICAL — Immediate widespread compromise risk</span>
+<span class="cmt"># Examples: Unconstrained delegation, easily exploitable DA credentials,</span>
+<span class="cmt">#           golden ticket vectors, active exploitation indicators</span>
+
+<span class="cmt"># HIGH — Significant compromise / data exfiltration risk</span>
+<span class="cmt"># Examples: Kerberoastable privileged accounts, DCSync rights on non-DA,</span>
+<span class="cmt">#           dangerous ACLs on domain object, missing MFA for admins</span>
+
+<span class="cmt"># MEDIUM — Localized or multi-step attack chain risk</span>
+<span class="cmt"># Examples: Stale accounts, weak password policy, SMB signing not required</span>
+
+<span class="cmt"># LOW — Best practice deviations, limited direct impact</span>
+<span class="cmt"># Examples: Orphaned GPOs, missing audit subcategories, old functional level</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Cross-Reference Tool Findings</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Compare PingCastle identified risks with BloodHound attack paths</span>
+<span class="cmt"># BloodHound Cypher: find all attack paths to Domain Admins</span>
+<span class="cmt"># MATCH p=shortestPath((u:User)-[*1..]->(g:Group {name:"DOMAIN <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="f6b7b2bbbfb8a5b6b5b9a4a6d8bab9b5b7ba">[email&#160;protected]</a>"}))</span>
+<span class="cmt"># WHERE NOT u.name STARTS WITH "ADMIN" RETURN p LIMIT 25</span>
+
+<span class="cmt"># Verify Purple Knight IoC findings in Security event log</span>
+<span class="cmd-name">Get-WinEvent</span> -FilterHashtable @{LogName=<span class="str">'Security'</span>; ID=4625,4740,4768,4769,4776} -MaxEvents 500 |
+  <span class="cmd-name">Select-Object</span> TimeCreated, Id, Message |
+  <span class="cmd-name">Export-Csv</span> <span class="str">"C:\Analysis\auth_events_$(Get-Date -Format yyyyMMdd).csv"</span> -NoTypeInformation</code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-12-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Create Remediation Tracking Document</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Export all findings to CSV for tracking</span>
+<span class="var">$findings</span> = @(
+  [PSCustomObject]@{
+    ID = <span class="str">"AD-001"</span>; Severity = <span class="str">"Critical"</span>; Finding = <span class="str">"Unconstrained Delegation"</span>
+    AffectedObjects = <span class="str">"SVC-SQL01"</span>; Owner = <span class="str">"AD Team"</span>; TargetDate = <span class="str">"2025-01-15"</span>
+    RollbackPlan = <span class="str">"Revert via GPO rollback"</span>; Status = <span class="str">"Open"</span>
+  }
+  <span class="cmt"># Add all findings...</span>
+)
+<span class="var">$findings</span> | <span class="cmd-name">Export-Csv</span> <span class="str">"C:\Assessment\remediation_plan.csv"</span> -NoTypeInformation
+<span class="cmd-name">Write-Host</span> <span class="str">"Remediation plan exported. Each item must have: owner, date, rollback plan."</span></code>
+                </div>
+                <div class="cmd-note">⚠ Document every planned change before execution. Include rollback procedure, test environment validation, and sign-off from change management.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ PHASE DIVIDER: PHASE 3 ══════════ -->
+    <div class="phase-divider">
+      <div class="phase-divider-line"></div>
+      <div class="phase-divider-label">⬡ Phase 3 — Remediation &amp; Hardening (Extended)</div>
+      <div class="phase-divider-line"></div>
+    </div>
+
+    <!-- ══════════ STEP 13 — DEPENDENCY & LEGACY SYSTEMS ══════════ -->
+    <div class="step" data-priority="high">
+      <div class="step-num-col">
+        <div class="step-num" data-step="13" title="Click to expand commands">
+          <div class="ring"></div>13
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-high">High</span>
+            <span class="step-title">Dependency & Legacy System Assessment</span>
+          </div>
+          <div class="step-desc">Failing to account for legacy dependencies is one of the most common reasons AD remediation projects cause operational outages. Map all applications, services, and authentication dependencies before any hardening action. Identify NTLM-dependent apps, Exchange compatibility, and DFL requirements.</div>
+          <div class="check-items">
+            <span class="check-item">NTLM-Dependent Applications</span>
+            <span class="check-item">Exchange Server DFL Requirements</span>
+            <span class="check-item">Kerberos Delegation Dependencies</span>
+            <span class="check-item">Old OS Inventory (2008/2012)</span>
+            <span class="check-item">Legacy Auth Protocols (NTLMv1/LM)</span>
+            <span class="check-item">RADIUS / 802.1X Integration</span>
+            <span class="check-item">3rd Party AD-integrated Apps</span>
+            <span class="check-item">DFL Upgrade Path Compatibility</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">Get-ADComputer</span><span class="tool-badge">NetLogon Logs</span><span class="tool-badge">Event Log 4776</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-13">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="13" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="13" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-13-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Inventory Old Operating Systems</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Find all computers and their OS versions</span>
+<span class="cmd-name">Get-ADComputer</span> -Filter * -Properties OperatingSystem, OperatingSystemVersion, LastLogonDate |
+  <span class="cmd-name">Select-Object</span> Name, OperatingSystem, OperatingSystemVersion, LastLogonDate |
+  <span class="cmd-name">Sort-Object</span> OperatingSystem |
+  <span class="cmd-name">Export-Csv</span> <span class="str">"C:\Assessment\OS_inventory.csv"</span> -NoTypeInformation
+
+<span class="cmt"># Highlight EOL OS (Server 2008/R2, Windows 7, XP)</span>
+<span class="cmd-name">Get-ADComputer</span> -Filter * -Properties OperatingSystem |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.OperatingSystem -match <span class="str">"2003|2008|Windows 7|XP|Vista"</span>} |
+  <span class="cmd-name">Select-Object</span> Name, OperatingSystem</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Identify NTLM Authentication Usage</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Enable NTLM audit logging first (Event ID 8004)</span>
+<span class="cmt"># GPO: Computer Config > Windows Settings > Security Settings</span>
+<span class="cmt">> Local Policies > Security Options</span>
+<span class="cmt">> "Network Security: Restrict NTLM: Audit incoming NTLM traffic" = Enable auditing for all accounts</span>
+
+<span class="cmt"># Query NTLM audit events (8001=blocked, 8002=incoming, 8004=server)</span>
+<span class="cmd-name">Get-WinEvent</span> -FilterHashtable @{LogName=<span class="str">'Microsoft-Windows-NTLM/Operational'</span>; ID=8004} -MaxEvents 1000 |
+  <span class="kw">ForEach-Object</span> {
+    [PSCustomObject]@{
+      Time = <span class="var">$_</span>.TimeCreated
+      Source = [regex]::Match(<span class="var">$_</span>.Message, <span class="str">"Calling workstation: (\S+)"</span>).Groups[1].Value
+      Account = [regex]::Match(<span class="var">$_</span>.Message, <span class="str">"Account name: (\S+)"</span>).Groups[1].Value
+    }
+  } | <span class="cmd-name">Export-Csv</span> <span class="str">"C:\Assessment\ntlm_usage.csv"</span> -NoTypeInformation</code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-13-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Upgrade Domain / Forest Functional Level (2008 → 2016+)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Upgrade path: 2008 → 2012 → 2016+</span>
+<span class="cmt"># PREREQUISITES: All DCs must be on target OS version, no old DCs remain</span>
+
+<span class="cmt"># Step 1: Verify no legacy DCs exist</span>
+<span class="cmd-name">Get-ADDomainController</span> -Filter * | <span class="cmd-name">Select-Object</span> Name, OperatingSystem
+
+<span class="cmt"># Step 2: Raise domain functional level</span>
+<span class="cmd-name">Set-ADDomainMode</span> -Identity (<span class="cmd-name">Get-ADDomain</span>).DNSRoot -DomainMode Windows2016Domain
+
+<span class="cmt"># Step 3: Raise forest functional level</span>
+<span class="cmd-name">Set-ADForestMode</span> -Identity (<span class="cmd-name">Get-ADForest</span>).Name -ForestMode Windows2016Forest</code>
+                </div>
+                <div class="cmd-note">⚠ Exchange compatibility: Exchange 2010 requires 2008R2 DFL min. Exchange 2013/2016 support 2012R2+. Verify Exchange version before raising. Action is IRREVERSIBLE.</div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Enable AD Recycle Bin</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Prerequisites: Forest Functional Level must be 2008 R2 or higher</span>
+<span class="cmt"># IRREVERSIBLE once enabled — updates AD schema</span>
+
+<span class="cmt"># Check current forest level</span>
+(<span class="cmd-name">Get-ADForest</span>).ForestMode
+
+<span class="cmt"># Enable Recycle Bin</span>
+<span class="cmd-name">Enable-ADOptionalFeature</span> -Identity <span class="str">"Recycle Bin Feature"</span> `
+  -Scope ForestOrConfigurationSet `
+  -Target (<span class="cmd-name">Get-ADForest</span>).Name -Confirm:$<span class="kw">false</span>
+
+<span class="cmt"># Verify it's enabled</span>
+(<span class="cmd-name">Get-ADOptionalFeature</span> -Filter {Name -eq <span class="str">"Recycle Bin Feature"</span>}).EnabledScopes</code>
+                </div>
+                <div class="cmd-note">⚠ Once enabled, AD Recycle Bin cannot be disabled. It will update your AD schema. Allows recovery of deleted objects without authoritative restore.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ STEP 14 — HYBRID AD / ENTRA ID ══════════ -->
+    <div class="step" data-priority="high">
+      <div class="step-num-col">
+        <div class="step-num" data-step="14" title="Click to expand commands">
+          <div class="ring"></div>14
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-high">High</span>
+            <span class="step-title">Hybrid AD / Entra ID Hardening</span>
+          </div>
+          <div class="step-desc">Hybrid environments introduce cloud-to-on-prem attack paths. The Entra ID Connect (formerly Azure AD Connect) sync server is effectively Tier 0 — full compromise grants attacker cloud and on-prem access simultaneously. Secure PIM with JIT access as a cornerstone of Zero Trust.</div>
+          <div class="check-items">
+            <span class="check-item">Entra ID Connect Server Tier 0 Status</span>
+            <span class="check-item">Sync Account Exposure</span>
+            <span class="check-item">PIM / JIT Access Configured</span>
+            <span class="check-item">MFA for All Admins</span>
+            <span class="check-item">gMSA for Sync Accounts</span>
+            <span class="check-item">Sync Scope (Minimal)</span>
+            <span class="check-item">Cloud-to-On-Prem Attack Paths</span>
+            <span class="check-item">Sync Server Patch Level</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">Entra Admin Center</span><span class="tool-badge">EntraOps</span><span class="tool-badge">BloodHound</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-14">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="14" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="14" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-14-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Identify the Entra ID Connect Sync Account</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Find the on-prem sync account (runs as MSOL_ or ADSync service)</span>
+<span class="cmd-name">Get-ADUser</span> -Filter {SamAccountName -like "MSOL_*" -or SamAccountName -like "ADSync*"} `
+  -Properties PasswordLastSet, LastLogonDate, MemberOf |
+  <span class="cmd-name">Select-Object</span> Name, SamAccountName, PasswordLastSet, MemberOf
+
+<span class="cmt"># Find in Entra: look for UPN starting with "Sync_" display name "On-Premises Directory Synchronization"</span>
+<span class="cmt"># Navigate: Entra Admin Center > All Users > filter by Sync_</span>
+
+<span class="cmt"># Verify sync server is NOT domain-joined to production domain with admin rights</span>
+<span class="cmd-name">Get-ADComputer</span> -Filter {Name -like "*AADConnect*" -or Name -like "*ADConnect*" -or Name -like "*EntraConnect*"}</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Enumerate Privileged Cloud Identities (EntraOps)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Use EntraOps PowerShell module to identify privileged identities</span>
+<span class="cmt"># Install: Install-Module EntraOps -Force</span>
+
+Connect-EntraOps -Scopes <span class="str">'User.Read.All'</span>, <span class="str">'AuditLog.Read.All'</span>
+
+<span class="cmt"># Export all privileged identities</span>
+<span class="var">$PrivIdentities</span> = <span class="cmd-name">Get-EntraOpsPrivilegedIdentity</span>
+
+<span class="cmt"># Filter for sync account</span>
+<span class="var">$SyncAccount</span> = <span class="var">$PrivIdentities</span> | <span class="kw">Where-Object</span> { <span class="var">$_</span>.UserPrincipalName -like <span class="str">"Sync_*"</span> }
+<span class="var">$SyncAccount</span> | <span class="cmd-name">Select-Object</span> UserPrincipalName, AssignedRoles</code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-14-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Emergency: Block Sync Account During Active Attack</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Via Portal: Entra Admin Center > All Users > Sync_ account</span>
+<span class="cmt"># > Properties > Settings > uncheck "Account enabled" > Save</span>
+<span class="cmt"># > Click "Revoke sessions" to terminate active tokens</span>
+
+<span class="cmt"># Via EntraOps PowerShell</span>
+<span class="var">$SyncAccount</span> = <span class="var">$PrivIdentities</span> | <span class="kw">Where-Object</span> { <span class="var">$_</span>.UserPrincipalName -like <span class="str">"Sync_*"</span> }
+Disable-EntraOpsPrincipal -UserPrincipalName <span class="var">$SyncAccount</span>.UserPrincipalName</code>
+                </div>
+                <div class="cmd-note">⚠ Disabling the sync account stops directory synchronization. During active attacks, isolating the AD Connect server prevents hash leakage and lateral movement from on-prem to cloud.</div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Configure Entra Privileged Identity Management (PIM)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># PIM shifts from permanent admin rights to Just-In-Time (JIT) access</span>
+<span class="cmt"># Configure via Entra Admin Center > Identity Governance > Privileged Identity Management</span>
+
+<span class="cmt"># Key settings to configure:</span>
+<span class="cmt"># 1. Enable PIM for all Azure AD roles (Global Admin, Privileged Role Admin, etc.)</span>
+<span class="cmt"># 2. Require MFA for role activation</span>
+<span class="cmt"># 3. Set maximum activation duration (e.g., 4 hours for Global Admin)</span>
+<span class="cmt"># 4. Require justification on activation</span>
+<span class="cmt"># 5. Enable activation approval for highly sensitive roles</span>
+<span class="cmt"># 6. Configure access reviews quarterly</span>
+
+<span class="cmt"># PowerShell: Assign eligible (not permanent) role</span>
+<span class="cmt"># New-MgRoleManagementDirectoryRoleEligibilityScheduleRequest</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Harden Entra ID Connect Server</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Treat sync server as Tier 0 — apply same controls as Domain Controllers</span>
+
+<span class="cmt"># 1. Verify it uses gMSA (not a regular service account)</span>
+<span class="cmd-name">Get-ADServiceAccount</span> -Filter * | <span class="kw">Where-Object</span> {<span class="var">$_</span>.Name -match <span class="str">"ADSync|AADC"</span>}
+
+<span class="cmt"># 2. Lock down who can log into the sync server</span>
+<span class="cmt"># GPO: Computer Config > Windows Settings > Security Settings</span>
+<span class="cmt">> User Rights Assignment > Allow log on locally (restrict to Tier 0 admins only)</span>
+
+<span class="cmt"># 3. Lock down synchronization scope to minimum required OUs</span>
+<span class="cmt"># AD Connect Config Wizard: Customize synchronization options</span>
+<span class="cmt"># > Select OUs: only check required OUs, uncheck EVERYTHING else</span>
+
+<span class="cmt"># 4. Monitor for configuration drift</span>
+<span class="cmd-name">Get-ADSyncScheduler</span>  <span class="cmt"># Verify sync schedule and last sync time</span></code>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ STEP 15 — ADVANCED VULN CHECKS & HARDENING ══════════ -->
+    <div class="step" data-priority="critical">
+      <div class="step-num-col">
+        <div class="step-num" data-step="15" title="Click to expand commands">
+          <div class="ring"></div>15
+        </div>
+        <div class="step-line"></div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-critical">Critical</span>
+            <span class="step-title">Advanced Vulnerability Checks & Service Hardening</span>
+          </div>
+          <div class="step-desc">Critical AD-specific vulnerabilities often missed in standard assessments: BADSUCCESSOR delegation abuse, null sessions, reversible encryption, PrintSpooler on DCs, Remote Registry exposure, gMSA deployment, and SeTcbPrivilege. These require targeted checks and immediate remediation.</div>
+          <div class="check-items">
+            <span class="check-item">BADSUCCESSOR (CreateChild/WriteDACL on OUs)</span>
+            <span class="check-item">Null Session Access</span>
+            <span class="check-item">Reversible Encryption Enabled</span>
+            <span class="check-item">PrintSpooler on DCs</span>
+            <span class="check-item">Remote Registry Service</span>
+            <span class="check-item">SeTcbPrivilege Assignments</span>
+            <span class="check-item">gMSA Deployment Coverage</span>
+            <span class="check-item">Unconstrained Delegation</span>
+            <span class="check-item">Protected Users Group Membership</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">PingCastle</span><span class="tool-badge">Purple Knight</span><span class="tool-badge">BloodHound</span><span class="tool-badge">Get-ADUser</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-15">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="15" data-panel="assess">▶ ASSESS</div>
+              <div class="cmd-tab" data-step="15" data-panel="remediate">⚙ REMEDIATE</div>
+            </div>
+            <div class="cmd-panel active" id="panel-15-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check Reversible Encryption (Plaintext Password Storage)</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Find accounts with reversible encryption enabled</span>
+<span class="cmt"># Flag: ENCRYPTED_TEXT_PWD_ALLOWED (userAccountControl bit 0x0080 = 128)</span>
+<span class="cmd-name">Get-ADUser</span> -Filter {AllowReversiblePasswordEncryption -eq $<span class="kw">true</span>} `
+  -Properties AllowReversiblePasswordEncryption, PasswordLastSet |
+  <span class="cmd-name">Select-Object</span> Name, SamAccountName, PasswordLastSet
+
+<span class="cmt"># Also check via userAccountControl flag</span>
+<span class="cmd-name">Get-ADUser</span> -Filter * -Properties userAccountControl |
+  <span class="kw">Where-Object</span> {(<span class="var">$_</span>.userAccountControl -band 128) -ne 0} |
+  <span class="cmd-name">Select-Object</span> Name, SamAccountName</code>
+                </div>
+                <div class="cmd-note">⚠ Reversible encryption stores passwords in a recoverable form — functionally equivalent to plaintext. If AD is compromised, attackers can decrypt these immediately.</div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check for Null Session Access</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Test null session to DC (should fail/be denied)</span>
+net use \\<span class="var">DC01_IP</span>\IPC$ "" /user:""
+
+<span class="cmt"># Check registry setting for null session restriction</span>
+<span class="cmd-name">Get-ItemProperty</span> -Path <span class="str">"HKLM:\SYSTEM\CurrentControlSet\Control\Lsa"</span> `
+  -Name RestrictAnonymous, RestrictAnonymousSAM
+
+<span class="cmt"># Values: RestrictAnonymous=2 (no anonymous access), RestrictAnonymousSAM=1 (SAM protected)</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check PrintSpooler & Remote Registry on DCs</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Check PrintSpooler status on all DCs (should be STOPPED/DISABLED)</span>
+<span class="cmd-name">Get-ADDomainController</span> -Filter * | <span class="kw">ForEach-Object</span> {
+  <span class="cmd-name">Invoke-Command</span> -ComputerName <span class="var">$_</span>.Name -ScriptBlock {
+    <span class="cmd-name">Get-Service</span> -Name Spooler | <span class="cmd-name">Select-Object</span> @{N=<span class="str">"DC"</span>;E={<span class="var">$env:COMPUTERNAME</span>}}, Name, Status, StartType
+  }
+}
+
+<span class="cmt"># Check Remote Registry service on DCs (should be DISABLED)</span>
+<span class="cmd-name">Get-ADDomainController</span> -Filter * | <span class="kw">ForEach-Object</span> {
+  <span class="cmd-name">Invoke-Command</span> -ComputerName <span class="var">$_</span>.Name -ScriptBlock {
+    <span class="cmd-name">Get-Service</span> -Name RemoteRegistry | <span class="cmd-name">Select-Object</span> @{N=<span class="str">"DC"</span>;E={<span class="var">$env:COMPUTERNAME</span>}}, Name, Status, StartType
+  }
+}</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Check SeTcbPrivilege & Unconstrained Delegation</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Find computers with unconstrained delegation (excluding DCs)</span>
+<span class="cmd-name">Get-ADComputer</span> -Filter {TrustedForDelegation -eq $<span class="kw">true</span>} `
+  -Properties TrustedForDelegation, DNSHostName |
+  <span class="kw">Where-Object</span> {<span class="var">$_</span>.DNSHostName -notmatch <span class="var">$env:USERDNSDOMAIN</span>}
+
+<span class="cmt"># Find users with unconstrained delegation</span>
+<span class="cmd-name">Get-ADUser</span> -Filter {TrustedForDelegation -eq $<span class="kw">true</span>} -Properties TrustedForDelegation
+
+<span class="cmt"># Check SeTcbPrivilege (Act as part of OS) via secedit export</span>
+secedit /export /cfg <span class="str">"C:\Assessment\secpol_$(hostname).cfg"</span> /quiet
+<span class="cmd-name">Select-String</span> -Path <span class="str">"C:\Assessment\secpol_$(hostname).cfg"</span> -Pattern <span class="str">"SeTcbPrivilege"</span></code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-15-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Disable PrintSpooler & Remote Registry on DCs</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Disable PrintSpooler on all DCs (prevents Print Nightmare/delegation abuse)</span>
+<span class="cmd-name">Get-ADDomainController</span> -Filter * | <span class="kw">ForEach-Object</span> {
+  <span class="cmd-name">Invoke-Command</span> -ComputerName <span class="var">$_</span>.Name -ScriptBlock {
+    <span class="cmd-name">Stop-Service</span> -Name Spooler -Force
+    <span class="cmd-name">Set-Service</span> -Name Spooler -StartupType Disabled
+  }
+}
+
+<span class="cmt"># Disable Remote Registry on all DCs (prevents unauthorized remote registry access)</span>
+<span class="cmd-name">Get-ADDomainController</span> -Filter * | <span class="kw">ForEach-Object</span> {
+  <span class="cmd-name">Invoke-Command</span> -ComputerName <span class="var">$_</span>.Name -ScriptBlock {
+    <span class="cmd-name">Stop-Service</span> -Name RemoteRegistry -Force -ErrorAction SilentlyContinue
+    <span class="cmd-name">Set-Service</span> -Name RemoteRegistry -StartupType Disabled
+  }
+}
+
+<span class="cmt"># Also enforce via GPO: Computer Config > Windows Settings > System Services</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Deploy gMSA for Service Accounts</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># gMSAs auto-rotate credentials — eliminates manual password management</span>
+
+<span class="cmt"># Step 1: Create Key Distribution Service root key (once per forest)</span>
+<span class="cmd-name">Add-KdsRootKey</span> -EffectiveImmediately
+
+<span class="cmt"># Step 2: Create the gMSA</span>
+<span class="cmd-name">New-ADServiceAccount</span> -Name <span class="str">"svc-sqlserver"</span> `
+  -DNSHostName <span class="str">"svc-sqlserver.corp.local"</span> `
+  -PrincipalsAllowedToRetrieveManagedPassword <span class="str">"SQL-Servers"</span>  <span class="cmt"># AD group of allowed computers</span>
+
+<span class="cmt"># Step 3: Install on target server</span>
+<span class="cmd-name">Install-ADServiceAccount</span> -Identity <span class="str">"svc-sqlserver"</span>
+<span class="cmd-name">Test-ADServiceAccount</span> -Identity <span class="str">"svc-sqlserver"</span>  <span class="cmt"># Should return True</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Remediate Null Sessions & Reversible Encryption</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Restrict null sessions via GPO or registry</span>
+<span class="cmd-name">Set-ItemProperty</span> -Path <span class="str">"HKLM:\SYSTEM\CurrentControlSet\Control\Lsa"</span> `
+  -Name RestrictAnonymous -Value 2          <span class="cmt"># No anonymous enum</span>
+<span class="cmd-name">Set-ItemProperty</span> -Path <span class="str">"HKLM:\SYSTEM\CurrentControlSet\Control\Lsa"</span> `
+  -Name RestrictAnonymousSAM -Value 1       <span class="cmt"># No anonymous SAM</span>
+
+<span class="cmt"># Disable reversible encryption for affected accounts</span>
+<span class="cmd-name">Get-ADUser</span> -Filter {AllowReversiblePasswordEncryption -eq $<span class="kw">true</span>} | <span class="kw">ForEach-Object</span> {
+  <span class="cmd-name">Set-ADUser</span> -Identity <span class="var">$_</span> -AllowReversiblePasswordEncryption $<span class="kw">false</span>
+}
+
+<span class="cmt"># Force password reset to flush stored plaintext hash</span>
+<span class="cmt"># Set-ADAccountPassword -Identity "affecteduser" -Reset -NewPassword (Read-Host -AsSecureString)</span></code>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════ PHASE DIVIDER: PHASE 4 ══════════ -->
+    <div class="phase-divider">
+      <div class="phase-divider-line"></div>
+      <div class="phase-divider-label">⬡ Phase 4 — Verification &amp; Reporting</div>
+      <div class="phase-divider-line"></div>
+    </div>
+
+    <!-- ══════════ STEP 16 — POST-REMEDIATION VERIFICATION ══════════ -->
+    <div class="step" data-priority="standard">
+      <div class="step-num-col">
+        <div class="step-num" data-step="16" title="Click to expand commands">
+          <div class="ring"></div>16
+        </div>
+      </div>
+      <div style="flex:1">
+        <div class="step-content">
+          <div class="step-header">
+            <span class="step-tag tag-info">Verification</span>
+            <span class="step-title">Post-Remediation Assessment & Reporting</span>
+          </div>
+          <div class="step-desc">Re-run all automated tools used in Phase 1 to produce a new baseline and directly compare with pre-remediation results. Quantify improvements, verify attack paths are closed, confirm compliance with security frameworks, and conduct lessons learned with the DFIR team.</div>
+          <div class="check-items">
+            <span class="check-item">Re-run PingCastle (compare score)</span>
+            <span class="check-item">Re-run BloodHound (verify attack paths closed)</span>
+            <span class="check-item">Re-run Purple Knight (IoE/IoC resolution)</span>
+            <span class="check-item">Manual Re-verification of Key Controls</span>
+            <span class="check-item">CIS Benchmark / NIST CSF Compliance Check</span>
+            <span class="check-item">Change Log Documentation</span>
+            <span class="check-item">Updated Security Baselines</span>
+            <span class="check-item">Lessons Learned Session</span>
+          </div>
+          <div class="tools-row"><span class="tools-label">TOOLS //</span>
+            <span class="tool-badge">PingCastle</span><span class="tool-badge">BloodHound</span><span class="tool-badge">Purple Knight</span><span class="tool-badge">ADRecon</span>
+          </div>
+        </div>
+        <div class="cmd-drawer" id="drawer-16">
+          <div class="cmd-inner">
+            <div class="cmd-tabs">
+              <div class="cmd-tab active" data-step="16" data-panel="assess">▶ VERIFY</div>
+              <div class="cmd-tab" data-step="16" data-panel="remediate">⚙ REPORT</div>
+            </div>
+            <div class="cmd-panel active" id="panel-16-assess">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Re-run PingCastle & Compare Scores</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Re-run health check after remediation</span>
+.\\PingCastle.exe --healthcheck --server <span class="var">$env:USERDNSDOMAIN</span> --html
+
+<span class="cmt"># Compare with baseline XML (score should be significantly lower = better)</span>
+.\\PingCastle.exe --hc-conso <span class="str">"baseline_YYYYMMDD.xml"</span> <span class="str">"post_remediation.xml"</span>
+
+<span class="cmt"># Key metrics to compare:</span>
+<span class="cmt"># - Overall health score (lower = better)</span>
+<span class="cmt"># - Number of Critical/High/Medium/Low findings</span>
+<span class="cmt"># - Specific risk categories: PrivilegedAccounts, Trusts, Anomalies, StaleObjects</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Re-run BloodHound & Verify Attack Paths Closed</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Collect fresh BloodHound data</span>
+.\\SharpHound.exe --CollectionMethods All --ZipFileName <span class="str">"post_remediation_$(Get-Date -Format yyyyMMdd).zip"</span>
+
+<span class="cmt"># Import into BloodHound and verify:</span>
+<span class="cmt"># 1. Shortest paths to Domain Admins — should be significantly reduced</span>
+<span class="cmt"># 2. Previously identified attack paths — should show as broken/unavailable</span>
+<span class="cmt"># 3. Kerberoastable accounts in privileged groups — should be 0</span>
+<span class="cmt"># 4. Computers with unconstrained delegation — should be 0 (except DCs)</span>
+
+<span class="cmt"># Cypher to verify DA attack surface reduction:</span>
+<span class="cmt"># MATCH p=shortestPath((n:User {enabled:true})-[*1..]->(g:Group {name:"DOMAIN ADMINS@..."})) RETURN count(p)</span></code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Manual Re-verification of Critical Controls</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Verify password and lockout policies are correctly applied</span>
+<span class="cmd-name">Get-ADDefaultDomainPasswordPolicy</span>
+
+<span class="cmt"># Verify privileged group membership (should match approved list)</span>
+<span class="cmd-name">Get-ADGroupMember</span> -Identity <span class="str">"Domain Admins"</span> -Recursive | <span class="cmd-name">Select-Object</span> Name, SamAccountName
+
+<span class="cmt"># Verify AD CS hardening (no ESC1/ESC2 vulnerable templates)</span>
+<span class="cmt"># Use Certify.exe or manual template review in certsrv.msc</span>
+<span class="cmt"># Certify.exe find /vulnerable</span>
+
+<span class="cmt"># Verify GPO security settings via RSoP (Resultant Set of Policy)</span>
+<span class="cmt"># RSoP provides unified view of final effective policy — cutting through GPO conflicts</span>
+gpresult /H <span class="str">"C:\Assessment\RSoP_report.html"</span> /F
+<span class="cmd-name">Start-Process</span> <span class="str">"C:\Assessment\RSoP_report.html"</span></code>
+                </div>
+              </div>
+            </div>
+            <div class="cmd-panel" id="panel-16-remediate">
+              <div class="cmd-section">
+                <div class="cmd-section-title">Document Change Log & Updated Baseline</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Export comprehensive change documentation</span>
+<span class="var">$changeLog</span> = @(
+  [PSCustomObject]@{
+    Date = <span class="str">"2025-01-15"</span>; Admin = <span class="str">"AD-Team"</span>; ChangeID = <span class="str">"CHG-001"</span>
+    Description = <span class="str">"Disabled PrintSpooler on all DCs"</span>
+    AffectedSystems = <span class="str">"DC01,DC02,DC03"</span>; RollbackPlan = <span class="str">"Enable-Service via GPO"</span>
+    Result = <span class="str">"Success"</span>; TestedBy = <span class="str">"SOC"</span>
+  }
+  <span class="cmt"># ... all changes ...</span>
+)
+<span class="var">$changeLog</span> | <span class="cmd-name">Export-Csv</span> <span class="str">"C:\Assessment\change_log_final.csv"</span> -NoTypeInformation
+
+<span class="cmt"># Hash all evidence files for audit trail integrity</span>
+<span class="cmd-name">Get-ChildItem</span> <span class="str">"C:\Assessment"</span> -Recurse | <span class="kw">ForEach-Object</span> {
+  [PSCustomObject]@{
+    File = <span class="var">$_</span>.FullName; SHA256 = (<span class="cmd-name">Get-FileHash</span> <span class="var">$_</span>.FullName -Algorithm SHA256).Hash
+    DateTime = <span class="cmd-name">Get-Date</span> -Format <span class="str">"yyyy-MM-dd HH:mm:ss"</span>
+  }
+} | <span class="cmd-name">Export-Csv</span> <span class="str">"C:\Assessment\evidence_manifest.csv"</span> -NoTypeInformation</code>
+                </div>
+              </div>
+              <div class="cmd-section">
+                <div class="cmd-section-title">Lessons Learned — Key Discussion Points</div>
+                <div class="cmd-block">
+                  <button class="copy-btn">COPY</button>
+                  <code><span class="cmt"># Conduct post-mortem with DFIR team and stakeholders</span>
+
+<span class="cmt"># Process Efficiency:</span>
+<span class="cmt"># - Which steps took longer than expected?</span>
+<span class="cmt"># - Were legacy system dependencies identified early enough?</span>
+<span class="cmt"># - Did the remediation plan have sufficient rollback detail?</span>
+
+<span class="cmt"># Tool Effectiveness:</span>
+<span class="cmt"># - Which tool found the most critical issues? (PingCastle vs BloodHound vs Purple Knight)</span>
+<span class="cmt"># - Were there gaps that required additional manual review?</span>
+<span class="cmt"># - What detections were missing in the SIEM/EDR?</span>
+
+<span class="cmt"># Knowledge Transfer:</span>
+<span class="cmt"># - Are AD team members trained on new hardened configurations?</span>
+<span class="cmt"># - Are runbooks updated to reflect new baseline?</span>
+<span class="cmt"># - Is this SOP updated with findings from this engagement?</span>
+
+<span class="cmt"># Schedule next assessment: PingCastle monthly, full SOP annually</span></code>
+                </div>
+                <div class="cmd-note">⚠ Store all output files, change logs, and evidence manifests in an encrypted, access-controlled location. This is your audit trail and chain of custody.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /steps -->
+
+  <div class="footer">
+    SOP DFIR-AD-001 // PHASES 1–4 — FULL LIFECYCLE ASSESSMENT &nbsp;|&nbsp; DO NOT MODIFY ENVIRONMENT DURING ASSESSMENT PHASE &nbsp;|&nbsp; ALL OUTPUTS ARE AUDIT EVIDENCE
+  </div>
+</div>
+
+<script>
+(function() {
+  // Script runs at end of body — DOM is already ready, no DOMContentLoaded needed
+
+  document.addEventListener('click', function(e) {
+
+    // Step number click — toggle drawer open/closed
+    var stepNum = e.target.closest('.step-num[data-step]');
+    if (stepNum) {
+      var id = stepNum.getAttribute('data-step');
+      var drawer = document.getElementById('drawer-' + id);
+      if (!drawer) return;
+      var isOpen = drawer.classList.contains('open');
+      drawer.classList.toggle('open', !isOpen);
+      stepNum.classList.toggle('active', !isOpen);
+      return;
+    }
+
+    // Tab click — switch active panel
+    var tab = e.target.closest('.cmd-tab[data-step]');
+    if (tab) {
+      var stepId = tab.getAttribute('data-step');
+      var panelName = tab.getAttribute('data-panel');
+      var drawer = document.getElementById('drawer-' + stepId);
+      if (!drawer) return;
+      drawer.querySelectorAll('.cmd-tab').forEach(function(t) { t.classList.remove('active'); });
+      drawer.querySelectorAll('.cmd-panel').forEach(function(p) { p.classList.remove('active'); });
+      tab.classList.add('active');
+      var panel = document.getElementById('panel-' + stepId + '-' + panelName);
+      if (panel) panel.classList.add('active');
+      return;
+    }
+
+    // Copy button click
+    var copyBtn = e.target.closest('.copy-btn');
+    if (copyBtn) {
+      var block = copyBtn.closest('.cmd-block');
+      if (!block) return;
+      var text = block.querySelector('code').innerText;
+      var btn = copyBtn;
+      var done = function() {
+        btn.textContent = 'COPIED';
+        btn.classList.add('copied');
+        setTimeout(function() { btn.textContent = 'COPY'; btn.classList.remove('copied'); }, 2000);
+      };
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(done);
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        done();
+      }
+      return;
+    }
+
+  });
+
+})();
+</script>
+</body>
+</html>
