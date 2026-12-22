@@ -1,0 +1,2231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Risk-Based IT Audit Dashboard v5</title>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#f1f5f9; --panel:#ffffff; --panel2:#f8fafc; --border:#e2e8f0;
+    --text:#0f172a; --muted:#64748b; --accent:#0284c7;
+    --high:#dc2626; --med:#d97706; --low:#16a34a; --warn:#ca8a04;
+    --edit:#7c3aed; --gate:#db2777;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+       background:var(--bg);color:var(--text);font-size:14px}
+  header{background:var(--panel);border-bottom:1px solid var(--border);
+         padding:10px 20px;display:flex;align-items:center;gap:8px;
+         position:sticky;top:0;z-index:50;flex-wrap:wrap;
+         box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  header h1{font-size:15px;margin:0;font-weight:600}
+  header .spacer{flex:1}
+  .user-chip{background:#eff6ff;border:1px solid var(--accent);color:var(--accent);
+             padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;
+             display:flex;align-items:center;gap:6px}
+  .user-chip .switch{background:none;border:none;color:var(--accent);
+                     cursor:pointer;font-size:11px;text-decoration:underline;padding:0}
+  .btn{background:var(--panel2);color:var(--text);border:1px solid var(--border);
+       padding:6px 11px;border-radius:6px;cursor:pointer;font-size:13px;
+       transition:border-color .15s,background .15s}
+  .btn:hover{border-color:var(--accent);background:#eff6ff}
+  .btn:disabled{opacity:.4;cursor:not-allowed;background:var(--panel2)}
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+  .btn.primary:hover{background:#0369a1}
+  .btn.success{background:var(--low);color:#fff;border-color:var(--low);font-weight:600}
+  .btn.success:hover{background:#15803d}
+  .btn.danger{border-color:var(--high);color:var(--high)}
+  .btn.danger:hover{background:#fef2f2}
+  .btn.sm{padding:3px 8px;font-size:12px}
+  .btn.gate{border-color:var(--gate);color:var(--gate)}
+  .btn.gate:hover{background:#fdf2f8}
+  nav{display:flex;gap:2px;padding:0 20px;background:var(--panel);
+      border-bottom:1px solid var(--border);position:sticky;top:45px;z-index:49}
+  nav button{background:none;border:none;color:var(--muted);padding:9px 14px;
+             cursor:pointer;font-size:13px;border-bottom:2px solid transparent}
+  nav button:hover{color:var(--text)}
+  nav button.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+  main{padding:18px;max-width:1500px;margin:0 auto}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+        gap:10px;margin-bottom:16px}
+  .kpi{background:var(--panel);border:1px solid var(--border);border-radius:8px;
+       padding:12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .kpi .label{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px}
+  .kpi .value{font-size:24px;font-weight:700;margin-top:3px}
+  .kpi.high .value{color:var(--high)}
+  .kpi.warn .value{color:var(--warn)}
+  .kpi.ok .value{color:var(--low)}
+  .kpi.ok{border-left:3px solid var(--low)}
+  table{width:100%;border-collapse:collapse;background:var(--panel);
+        border-radius:8px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  th,td{padding:7px 9px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
+  th{background:var(--panel2);font-weight:600;color:var(--muted);font-size:10px;
+     text-transform:uppercase;letter-spacing:.4px;cursor:pointer;user-select:none;
+     white-space:nowrap}
+  tr:hover td{background:#f8fafc}
+  tr.row-high td{background:#fef2f2}
+  tr.row-warn td{background:#fffbeb}
+  tr.row-completed td{background:#f0fdf4}
+  td.editable{cursor:text;position:relative}
+  td.editable:hover{outline:1px dashed var(--edit);outline-offset:-2px}
+  td.editing{background:#f5f3ff!important;outline:2px solid var(--edit)!important}
+  td.editing input,td.editing select{width:100%;background:#fff;color:var(--text);
+    border:1px solid var(--edit);border-radius:4px;padding:4px;font-size:13px}
+  .tier{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+  .tier.high{background:var(--high);color:#fff}
+  .tier.med{background:var(--med);color:#fff}
+  .tier.low{background:var(--low);color:#fff}
+  .tier.completed{background:var(--low);color:#fff}
+  .tier.unsatisfactory{background:var(--high);color:#fff}
+  .tier.needs{background:var(--med);color:#fff}
+  .tier.satisfactory{background:var(--low);color:#fff}
+  .toolbar{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
+  .toolbar input,.toolbar select{background:var(--panel);color:var(--text);
+    border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:13px}
+  .modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.4);z-index:100;
+            display:none;align-items:center;justify-content:center}
+  .modal-bg.show{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+         max-width:780px;width:94%;max-height:90vh;overflow-y:auto;padding:20px;
+         box-shadow:0 20px 40px rgba(0,0,0,.15)}
+  .modal h3{margin-top:0;font-size:16px}
+  .modal .close{float:right;background:none;border:none;color:var(--muted);
+                font-size:20px;cursor:pointer;line-height:1}
+  .modal .close:hover{color:var(--text)}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+  .form-row.full{grid-template-columns:1fr}
+  .form-row.three{grid-template-columns:1fr 1fr 1fr}
+  label{display:block;font-size:11px;color:var(--muted);margin-bottom:3px;
+        text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+  input[type=text],input[type=number],input[type=date],select,textarea{
+    width:100%;background:#fff;color:var(--text);border:1px solid var(--border);
+    border-radius:6px;padding:6px 8px;font-size:13px;font-family:inherit}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(2,132,199,.12)}
+  .kanban{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .col{background:var(--panel);border:1px solid var(--border);border-radius:8px;
+       padding:10px;min-height:280px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .col h4{margin:0 0 10px;font-size:11px;color:var(--muted);
+          text-transform:uppercase;letter-spacing:.5px}
+  .card{background:var(--panel2);border:1px solid var(--border);border-radius:6px;
+        padding:8px;margin-bottom:8px;cursor:pointer;font-size:12px;position:relative}
+  .card:hover{border-color:var(--accent);background:#eff6ff}
+  .card.stuck{border-color:var(--high);background:#fef2f2}
+  .card.completed{border-color:var(--low);background:#f0fdf4}
+  .card .name{font-weight:600;margin-bottom:3px}
+  .card .meta{color:var(--muted);font-size:11px}
+  .empty{color:var(--muted);text-align:center;padding:24px;font-size:13px}
+  .bars{display:flex;flex-direction:column;gap:6px}
+  .bar-row{display:flex;align-items:center;gap:8px;font-size:12px}
+  .bar-row .name{width:160px;color:var(--muted);overflow:hidden;
+                 text-overflow:ellipsis;white-space:nowrap}
+  .bar-track{flex:1;height:14px;background:var(--panel2);border-radius:999px}
+  .bar-fill{height:100%;border-radius:999px}
+  .sub{color:var(--muted);font-size:12px;margin-top:4px}
+  .panel{background:var(--panel);border:1px solid var(--border);
+         border-radius:8px;padding:14px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .panel h3{margin:0 0 10px;font-size:14px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .hidden{display:none!important}
+  .wizard-steps{display:flex;gap:6px;margin-bottom:16px;font-size:12px}
+  .wizard-steps .step{padding:5px 10px;border-radius:6px;background:var(--panel2);
+                      color:var(--muted);border:1px solid var(--border)}
+  .wizard-steps .step.active{background:var(--accent);color:#fff;font-weight:600;border-color:var(--accent)}
+  .wizard-steps .step.done{background:#dcfce7;color:var(--low);border-color:var(--low)}
+  .live-preview{background:#eff6ff;border:1px dashed var(--accent);
+                border-radius:8px;padding:10px;margin:10px 0;font-size:12px}
+  .live-preview .score{font-size:20px;font-weight:700;color:var(--accent)}
+  .toast{position:fixed;bottom:20px;right:20px;background:#fff;
+         border:1px solid var(--accent);border-radius:8px;padding:10px 16px;
+         font-size:13px;z-index:200;opacity:0;transform:translateY(10px);
+         transition:opacity .2s,transform .2s;pointer-events:none;
+         box-shadow:0 4px 12px rgba(0,0,0,.12)}
+  .toast.show{opacity:1;transform:translateY(0)}
+  .toast.error{border-color:var(--high);color:var(--high)}
+  .toast.success{border-color:var(--low);color:var(--low)}
+  .gate-box{background:#fdf2f8;border:1px solid var(--gate);
+            border-radius:8px;padding:12px;margin:12px 0}
+  .gate-box h4{margin:0 0 8px;font-size:13px;color:var(--gate)}
+  .gate-item{display:flex;align-items:flex-start;gap:8px;padding:5px 0;font-size:12px}
+  .gate-item .icon{width:18px;flex-shrink:0;text-align:center;font-weight:700}
+  .gate-item.pass .icon{color:var(--low)}
+  .gate-item.fail{color:var(--high)}
+  .gate-item.fail .icon{color:var(--high)}
+  .gate-item .hint{color:var(--muted);font-size:11px;margin-left:4px}
+  .log-entry{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);
+             font-size:12px;align-items:flex-start}
+  .log-entry:last-child{border-bottom:none}
+  .log-entry .time{color:var(--muted);width:130px;flex-shrink:0;font-size:11px}
+  .log-entry .who{color:var(--accent);font-weight:600;width:100px;flex-shrink:0;font-size:11px;
+                  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .log-entry .desc{flex:1}
+  .log-entry .desc .field{color:var(--edit);font-weight:600}
+  .log-entry .desc .old{color:var(--high);text-decoration:line-through}
+  .log-entry .desc .new{color:var(--low)}
+  .log-entry .undo-btn{flex-shrink:0}
+  .log-scroll{max-height:500px;overflow-y:auto}
+  .badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;
+         font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+  .badge.gate{background:#fce7f3;color:var(--gate)}
+  .badge.edit{background:#ede9fe;color:var(--edit)}
+  .badge.create{background:#dcfce7;color:var(--low)}
+  .badge.delete{background:#fee2e2;color:var(--high)}
+  .badge.complete{background:#dcfce7;color:var(--low)}
+  .summary-box{background:#f0fdf4;border:1px solid var(--low);border-radius:8px;
+               padding:12px;margin:12px 0}
+  .summary-box h4{margin:0 0 8px;font-size:13px;color:var(--low)}
+  .summary-row{display:flex;justify-content:space-between;padding:4px 0;font-size:12px;
+               border-bottom:1px dashed var(--border)}
+  .summary-row:last-child{border-bottom:none}
+  .summary-row .label{color:var(--muted)}
+  .summary-row .val{font-weight:600}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}
+    .kanban{grid-template-columns:1fr}.form-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛡️ Risk-Based IT Audit Dashboard v5</h1>
+  <div class="spacer"></div>
+  <div class="user-chip" id="userChip"></div>
+  <button class="btn" id="undoBtn" onclick="undo()" disabled title="Ctrl+Z">↶ Undo</button>
+  <button class="btn" id="redoBtn" onclick="redo()" disabled title="Ctrl+Y">↷ Redo</button>
+  <button class="btn primary" onclick="startWizard()">+ New Audit</button>
+  <button class="btn" onclick="downloadTemplate()">↓ Template</button>
+  <button class="btn" onclick="document.getElementById('fileInput').click()">↑ Import CSV/XLSX</button>
+  <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleFile(event)">
+  <button class="btn" onclick="exportCSV()">↓ CSV</button>
+  <button class="btn" onclick="exportJSON()">↓ JSON</button>
+  <button class="btn" onclick="importJSON()">↑ JSON</button>
+  <button class="btn" onclick="loadSample()">Sample</button>
+  <button class="btn danger" onclick="resetAll()">Reset</button>
+</header>
+<nav>
+  <button data-view="overview" class="active" onclick="showView('overview')">Risk Overview</button>
+  <button data-view="lifecycle" onclick="showView('lifecycle')">Engagement Lifecycle</button>
+  <button data-view="findings" onclick="showView('findings')">Findings & Remediation</button>
+  <button data-view="plan" onclick="showView('plan')">Audit Plan</button>
+  <button data-view="auditlog" onclick="showView('auditlog')">Audit Trail</button>
+  <button data-view="config" onclick="showView('config')">Risk Model</button>
+</nav>
+<main>
+  <section id="view-overview">
+    <div class="kpis" id="kpis"></div>
+    <div class="panel">
+      <div class="toolbar">
+        <input type="text" id="search" placeholder="Search..." oninput="renderOverview()">
+        <select id="tierFilter" onchange="renderOverview()">
+          <option value="">All Tiers</option><option>High</option>
+          <option>Medium</option><option>Low</option>
+        </select>
+        <button class="btn sm" onclick="showAddSystem()">+ Add System</button>
+        <span class="sub" style="margin-left:auto">💡 Click any cell to edit inline.</span>
+      </div>
+      <table><thead><tr>
+        <th onclick="sortOverview('system_name')">System</th>
+        <th onclick="sortOverview('business_unit')">Unit</th>
+        <th onclick="sortOverview('weighted_score')">Score</th>
+        <th onclick="sortOverview('tier')">Tier</th>
+        <th onclick="sortOverview('last_audit')">Last Audit</th>
+        <th onclick="sortOverview('months_since_last_audit')">Months</th>
+        <th>Status</th><th>Actions</th>
+      </tr></thead><tbody id="riskBody"></tbody></table>
+    </div>
+    <div class="grid2">
+      <div class="panel"><h3>Risk Tier Distribution</h3><div class="bars" id="tierBars"></div></div>
+      <div class="panel"><h3>Top 10 Highest Risk</h3><div class="bars" id="topBars"></div></div>
+    </div>
+  </section>
+  <section id="view-lifecycle" class="hidden">
+    <div class="toolbar">
+      <button class="btn" onclick="showAddEngagement()">+ New Engagement</button>
+      <span class="sub">🔒 Phase gates enforce prerequisites. ✓ Completed engagements show outcome + report.</span>
+    </div>
+    <div class="kanban" id="kanban"></div>
+    <div class="panel" id="completedList"></div>
+  </section>
+  <section id="view-findings" class="hidden">
+    <div class="toolbar">
+      <button class="btn" onclick="showAddFinding()">+ New Finding</button>
+      <select id="findingStatusFilter" onchange="renderFindings()">
+        <option value="">All Status</option>
+        <option>Not Started</option><option>In Progress</option>
+        <option>Pending Validation</option><option>Closed</option>
+        <option>Risk Accepted</option>
+      </select>
+    </div>
+    <div class="panel"><h3>Overdue Findings</h3><div id="overdueFindings"></div></div>
+    <div class="panel"><h3>All Findings</h3>
+      <table><thead><tr>
+        <th>ID</th><th>System</th><th>Finding</th><th>Severity</th>
+        <th>Owner</th><th>Target</th><th>Status</th><th>Days</th>
+        <th>Recurring</th><th>Actions</th>
+      </tr></thead><tbody id="findingsBody"></tbody></table></div>
+  </section>
+  <section id="view-plan" class="hidden">
+    <div class="panel"><h3>Audit Plan Generator</h3>
+      <div class="form-row">
+        <div><label>Available Audit Hours</label>
+          <input type="number" id="planHours" value="400" min="1"></div>
+        <div><label>Strategic Priorities</label>
+          <input type="text" id="planPriorities" value="cybersecurity, cloud, privacy"></div>
+      </div>
+      <button class="btn primary" onclick="generatePlan()">Generate Plan</button>
+    </div>
+    <div class="panel" id="planOutput"></div>
+  </section>
+  <section id="view-auditlog" class="hidden">
+    <div class="panel">
+      <div class="toolbar">
+        <h3 style="margin:0">Audit Trail — All Changes</h3>
+        <span class="sub" style="margin-left:auto">Every change is logged with who, what, and when.</span>
+      </div>
+      <div class="log-scroll" id="auditLog"></div>
+    </div>
+  </section>
+  <section id="view-config" class="hidden">
+    <div class="panel"><h3>Risk Model Weights</h3>
+      <div id="weightsForm"></div>
+      <button class="btn primary" onclick="saveWeights()">Save Weights</button>
+      <div class="sub" id="weightsHint"></div>
+    </div>
+    <div class="panel"><h3>Phase Gate Rules</h3><div id="gateRulesDoc"></div></div>
+  </section>
+</main>
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this) closeModal()">
+  <div class="modal" id="modalContent"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+/* ============================================================
+   USER ATTRIBUTION
+   ============================================================ */
+function getCurrentUser(){
+  return localStorage.getItem('auditUser') || 'Anonymous';
+}
+function ensureUser(){
+  let u = localStorage.getItem('auditUser');
+  if(!u){
+    u = prompt('Enter your name (used to attribute changes in the audit trail):');
+    if(u && u.trim()) u = u.trim();
+    else u = 'Anonymous';
+    localStorage.setItem('auditUser', u);
+  }
+  renderUserChip();
+}
+function renderUserChip(){
+  const el = document.getElementById('userChip');
+  if(!el) return;
+  el.innerHTML = `👤 ${esc(getCurrentUser())} <button class="switch" onclick="switchUser()">switch</button>`;
+}
+function switchUser(){
+  const current = getCurrentUser();
+  const next = prompt('Switch user — enter your name:', current);
+  if(!next || !next.trim()) return;
+  if(next.trim() === current) return;
+  localStorage.setItem('auditUser', next.trim());
+  renderUserChip();
+  toast(`Now acting as ${next.trim()}`);
+  // Log the switch in audit trail
+  auditLog.unshift({
+    id:'USER-' + Date.now(),
+    timestamp:new Date().toISOString(),
+    type:'user',
+    entity:'user',
+    entity_id:next.trim(),
+    field:null,
+    old_value:current,
+    new_value:next.trim(),
+    description:`User switched: ${current} → ${next.trim()}`
+  });
+  if(auditLog.length > 500) auditLog = auditLog.slice(0, 500);
+  save();
+}
+
+/* ============================================================
+   CONSTANTS + STATE
+   ============================================================ */
+const STORAGE_KEY = 'itAuditDashboard_v3';
+const PHASES = ['Planning','Fieldwork','Findings Drafting','Reporting','Follow-up'];
+const OPINIONS = ['Satisfactory','Needs Improvement','Unsatisfactory'];
+let state = {
+  systems:[], engagements:[], findings:[],
+  weights:{ impact_score:.20, materiality_score:.20, control_maturity_score:.15,
+            visibility_score:.10, entity_factor_score:.20, audit_management_score:.15 }
+};
+let undoStack = [], redoStack = [], auditLog = [];
+let _preMutationSnapshot = null;
+
+function save(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    systems:state.systems, engagements:state.engagements, findings:state.findings,
+    weights:state.weights, auditLog
+  }));
+}
+function load(){
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if(raw){ try{
+    const p = JSON.parse(raw);
+    state = { systems:p.systems||[], engagements:p.engagements||[],
+              findings:p.findings||[], weights:{ ...state.weights, ...(p.weights||{}) } };
+    auditLog = p.auditLog||[];
+    state.engagements.forEach(e=>{
+      if(e.completed === undefined) e.completed = false;
+      if(e.completed_date === undefined) e.completed_date = null;
+      if(e.conclusion === undefined) e.conclusion = '';
+      if(e.overall_opinion === undefined) e.overall_opinion = '';
+    });
+    state.findings.forEach(f=>{
+      if(f.recommendation === undefined) f.recommendation = '';
+    });
+  }catch(e){ console.warn(e); } }
+}
+function toast(msg, type){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.remove('error','success');
+  if(type==='error') t.classList.add('error');
+  if(type==='success') t.classList.add('success');
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=>t.classList.remove('show'), 2800);
+}
+function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ============================================================
+   UNDO ENGINE — now with user attribution
+   ============================================================ */
+function captureBefore(){
+  _preMutationSnapshot = JSON.parse(JSON.stringify(state));
+}
+function commitChange(change){
+  if(!_preMutationSnapshot){
+    console.warn('commitChange without captureBefore');
+    return;
+  }
+  const entry = {
+    id:'CHG-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),
+    ...change,
+    user: getCurrentUser(),
+    timestamp:new Date().toISOString(),
+    snapshot_before:_preMutationSnapshot,
+    snapshot_after:JSON.parse(JSON.stringify(state)),
+    applied:true
+  };
+  _preMutationSnapshot = null;
+  undoStack.push(entry);
+  redoStack = [];
+  auditLog.unshift({
+    id:entry.id, timestamp:entry.timestamp, user:entry.user,
+    type:entry.type, entity:entry.entity, entity_id:entry.entity_id,
+    field:entry.field||null,
+    old_value:entry.old_value??null, new_value:entry.new_value??null,
+    description:entry.description
+  });
+  if(auditLog.length>500) auditLog = auditLog.slice(0,500);
+  save();
+  updateUndoButtons();
+}
+function undo(){
+  if(!undoStack.length){ toast('Nothing to undo', 'error'); return; }
+  const entry = undoStack.pop();
+  state = JSON.parse(JSON.stringify(entry.snapshot_before));
+  redoStack.push(entry);
+  auditLog.unshift({
+    id:'UNDO-'+entry.id, timestamp:new Date().toISOString(), user:getCurrentUser(),
+    type:'undo', entity:entry.entity, entity_id:entry.entity_id, field:entry.field||null,
+    old_value:entry.new_value??null, new_value:entry.old_value??null,
+    description:`UNDO: ${entry.description}`
+  });
+  save(); updateUndoButtons(); renderAll();
+  toast('Undone: ' + entry.description);
+}
+function redo(){
+  if(!redoStack.length){ toast('Nothing to redo', 'error'); return; }
+  const entry = redoStack.pop();
+  state = JSON.parse(JSON.stringify(entry.snapshot_after));
+  undoStack.push(entry);
+  auditLog.unshift({
+    id:'REDO-'+entry.id, timestamp:new Date().toISOString(), user:getCurrentUser(),
+    type:'redo', entity:entry.entity, entity_id:entry.entity_id, field:entry.field||null,
+    old_value:entry.old_value??null, new_value:entry.new_value??null,
+    description:`REDO: ${entry.description}`
+  });
+  save(); updateUndoButtons(); renderAll();
+  toast('Redone: ' + entry.description);
+}
+function updateUndoButtons(){
+  const u = document.getElementById('undoBtn'), r = document.getElementById('redoBtn');
+  if(!u || !r) return;
+  u.disabled = !undoStack.length; r.disabled = !redoStack.length;
+  u.title = undoStack.length ? `Undo: ${undoStack[undoStack.length-1].description} (Ctrl+Z)` : 'Nothing to undo';
+  r.title = redoStack.length ? `Redo: ${redoStack[redoStack.length-1].description} (Ctrl+Y)` : 'Nothing to redo';
+}
+
+/* ============================================================
+   RISK ENGINE
+   ============================================================ */
+function computeScore(sys){
+  let s=0; for(const k in state.weights) s += (Number(sys[k])||0)*state.weights[k];
+  return Math.round(s*100)/100;
+}
+function computeTier(score){ return score>8?'High':score>5?'Medium':'Low'; }
+function monthsSince(d){
+  if(!d) return 999; const dt=new Date(d); if(isNaN(dt)) return 999;
+  return Math.max(0, Math.floor((new Date()-dt)/(1000*60*60*24*30.44)));
+}
+function enrichSystem(sys){
+  const score = computeScore(sys), tier = computeTier(score);
+  const months = monthsSince(sys.last_audit);
+  const stale = tier==='High' && months>12;
+  const openF = state.findings.filter(f=>f.system_id===sys.system_id &&
+    f.status!=='Closed' && f.status!=='Risk Accepted');
+  const overdueF = openF.filter(f=>f.target_date && new Date(f.target_date)<new Date());
+  const recurring = state.findings.filter(f=>f.system_id===sys.system_id && f.recurring);
+  const closed = state.findings.filter(f=>f.system_id===sys.system_id && f.status==='Closed');
+  const lastEng = state.engagements
+    .filter(e=>e.system_id===sys.system_id && e.completed)
+    .sort((a,b)=>(b.completed_date||'').localeCompare(a.completed_date||''))[0];
+  let residual = score - Math.min(2, closed.length*0.3) + Math.min(1.5, recurring.length*0.5);
+  residual = Math.max(0, Math.min(10, Math.round(residual*100)/100));
+  return { ...sys, weighted_score:score, tier, months_since_last_audit:months,
+           stale, residual_score:residual, open_findings:openF.length,
+           overdue_findings:overdueF.length, recurring_count:recurring.length,
+           last_audit_engagement: lastEng || null };
+}
+
+/* ============================================================
+   PHASE GATES + COMPLETION GATE
+   ============================================================ */
+function checkGates(engagement, targetPhase){
+  const gates = [];
+  const sys = state.systems.find(s=>s.system_id===engagement.system_id);
+  const engFindings = state.findings.filter(f=>f.system_id===engagement.system_id);
+  if(targetPhase === 'Fieldwork'){
+    gates.push({label:'Engagement objective defined',
+      pass:!!(engagement.objective && engagement.objective.trim()),
+      hint:'Set an objective in the engagement detail'});
+    gates.push({label:'Engagement owner assigned',
+      pass:!!(engagement.owner && engagement.owner.trim()), hint:'Assign an owner'});
+    gates.push({label:'Risk score computed for system',
+      pass:!!sys && computeScore(sys) > 0, hint:'Ensure system exists with scores > 0'});
+  }
+  if(targetPhase === 'Findings Drafting'){
+    gates.push({label:'All fieldwork workpapers marked reviewed',
+      pass:engagement.workpapers_reviewed === true,
+      hint:'Mark workpapers reviewed in the engagement detail'});
+    gates.push({label:'At least one test result recorded',
+      pass:!!(engagement.tests_recorded && engagement.tests_recorded > 0),
+      hint:'Record number of tests executed'});
+  }
+  if(targetPhase === 'Reporting'){
+    gates.push({label:'All findings have management response',
+      pass:engFindings.length === 0 || engFindings.every(f =>
+        f.management_response && f.management_response.trim()),
+      hint:engFindings.filter(f=>!f.management_response || !f.management_response.trim()).length +
+           ' finding(s) missing management response'});
+    gates.push({label:'All findings have target date',
+      pass:engFindings.length === 0 || engFindings.every(f => !!f.target_date),
+      hint:engFindings.filter(f=>!f.target_date).length + ' finding(s) missing target date'});
+    gates.push({label:'All findings have auditor recommendation',
+      pass:engFindings.length === 0 || engFindings.every(f =>
+        f.recommendation && f.recommendation.trim()),
+      hint:engFindings.filter(f=>!f.recommendation || !f.recommendation.trim()).length +
+           ' finding(s) missing recommendation'});
+  }
+  if(targetPhase === 'Follow-up'){
+    gates.push({label:'Final report issued',
+      pass:engagement.report_issued === true,
+      hint:'Mark report issued in the engagement detail'});
+    gates.push({label:'All findings have agreed action plan',
+      pass:engFindings.length === 0 || engFindings.every(f => f.action_plan_agreed === true),
+      hint:'Mark action plan agreed on all findings'});
+  }
+  return gates;
+}
+function allGatesPass(gates){ return gates.every(g=>g.pass); }
+
+function checkCompletionGates(engagement){
+  const gates = [];
+  const engFindings = state.findings.filter(f=>f.system_id===engagement.system_id);
+  gates.push({label:'Engagement is in Follow-up phase',
+    pass:engagement.phase === 'Follow-up',
+    hint:'Advance through all phases first'});
+  gates.push({label:'All findings closed or risk accepted',
+    pass:engFindings.length === 0 || engFindings.every(f =>
+      f.status === 'Closed' || f.status === 'Risk Accepted'),
+    hint:engFindings.filter(f=>f.status!=='Closed' && f.status!=='Risk Accepted').length +
+         ' finding(s) still open'});
+  gates.push({label:'All findings have auditor recommendation',
+    pass:engFindings.length === 0 || engFindings.every(f =>
+      f.recommendation && f.recommendation.trim()),
+    hint:'Add recommendations to all findings'});
+  gates.push({label:'Overall opinion selected',
+    pass:!!(engagement.overall_opinion && engagement.overall_opinion.trim()),
+    hint:'Pick Satisfactory / Needs Improvement / Unsatisfactory'});
+  gates.push({label:'Conclusion recorded',
+    pass:!!(engagement.conclusion && engagement.conclusion.trim()),
+    hint:'Write a brief conclusion'});
+  return gates;
+}
+
+function renderGateBox(gates){
+  if(!gates.length) return '';
+  const pass = gates.filter(g=>g.pass).length;
+  return `<div class="gate-box">
+    <h4>🔒 Phase Gate: ${pass}/${gates.length} prerequisites met</h4>
+    ${gates.map(g=>`
+      <div class="gate-item ${g.pass?'pass':'fail'}">
+        <div class="icon">${g.pass?'✓':'✗'}</div>
+        <div><div>${esc(g.label)}</div>
+          ${!g.pass && g.hint?`<div class="hint">→ ${esc(g.hint)}</div>`:''}</div>
+      </div>`).join('')}
+  </div>`;
+}
+
+/* ============================================================
+   NAV
+   ============================================================ */
+function showView(v){
+  document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+  document.getElementById('view-'+v).classList.remove('hidden');
+  document.querySelectorAll('nav button').forEach(b=>
+    b.classList.toggle('active', b.dataset.view===v));
+  if(v==='overview') renderOverview();
+  if(v==='lifecycle') renderLifecycle();
+  if(v==='findings') renderFindings();
+  if(v==='auditlog') renderAuditLog();
+  if(v==='config'){ renderWeights(); renderGateRulesDoc(); }
+}
+function renderAll(){
+  renderOverview();
+  if(!document.getElementById('view-lifecycle').classList.contains('hidden')) renderLifecycle();
+  if(!document.getElementById('view-findings').classList.contains('hidden')) renderFindings();
+  if(!document.getElementById('view-auditlog').classList.contains('hidden')) renderAuditLog();
+}
+
+/* ============================================================
+   INLINE EDIT
+   ============================================================ */
+function makeEditable(td, value, onSave, type='text', options=null){
+  td.classList.add('editable');
+  td.title = 'Click to edit';
+  td.addEventListener('click', function handler(ev){
+    if(td.classList.contains('editing')) return;
+    ev.stopPropagation();
+    const original = value;
+    td.classList.add('editing');
+    let input;
+    if(options){
+      input = document.createElement('select');
+      options.forEach(o=>{
+        const opt = document.createElement('option');
+        opt.value = o; opt.textContent = o;
+        if(o===value) opt.selected = true;
+        input.appendChild(opt);
+      });
+    } else {
+      input = document.createElement('input');
+      input.type = type; input.value = value ?? '';
+    }
+    td.textContent = ''; td.appendChild(input);
+    input.focus(); if(input.select) input.select();
+    let done = false;
+    const finish = (commit) => {
+      if(done) return; done = true;
+      if(commit){
+        const newVal = input.value;
+        if(newVal !== original) onSave(newVal, original);
+      }
+      td.classList.remove('editing');
+      td.removeEventListener('click', handler);
+      renderAll();
+    };
+    input.addEventListener('blur', ()=>finish(true));
+    input.addEventListener('keydown', e=>{
+      if(e.key==='Enter'){ e.preventDefault(); finish(true); }
+      if(e.key==='Escape'){ e.preventDefault(); finish(false); }
+    });
+  });
+}
+
+/* ============================================================
+   OVERVIEW
+   ============================================================ */
+let overviewSort = { key:'weighted_score', dir:'desc' };
+function sortOverview(k){
+  if(overviewSort.key===k) overviewSort.dir = overviewSort.dir==='asc'?'desc':'asc';
+  else { overviewSort.key=k; overviewSort.dir='desc'; }
+  renderOverview();
+}
+function renderOverview(){
+  const enriched = state.systems.map(enrichSystem);
+  const high = enriched.filter(s=>s.tier==='High').length;
+  const overdue = enriched.reduce((a,s)=>a+s.overdue_findings,0);
+  const stale = enriched.filter(s=>s.stale).length;
+  const cutoff = new Date(Date.now() - 90*24*60*60*1000).toISOString().slice(0,10);
+  const completedRecent = state.engagements.filter(e=>
+    e.completed && e.completed_date && e.completed_date >= cutoff).length;
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi"><div class="label">Total Systems</div><div class="value">${enriched.length}</div></div>
+    <div class="kpi high"><div class="label">High Risk</div><div class="value">${high}</div></div>
+    <div class="kpi warn"><div class="label">Stale Assurance</div><div class="value">${stale}</div></div>
+    <div class="kpi warn"><div class="label">Overdue Findings</div><div class="value">${overdue}</div></div>
+    <div class="kpi ok"><div class="label">Audits Completed (90d)</div><div class="value">${completedRecent}</div></div>`;
+  const q = (document.getElementById('search').value||'').toLowerCase();
+  const tf = document.getElementById('tierFilter').value;
+  let rows = enriched.filter(s=>{
+    const mq = !q || (s.system_name+' '+(s.owner||'')+' '+(s.business_unit||'')).toLowerCase().includes(q);
+    return mq && (!tf || s.tier===tf);
+  });
+  const {key,dir} = overviewSort;
+  rows.sort((a,b)=>{
+    let av=a[key], bv=b[key];
+    if(typeof av==='string') av=av.toLowerCase();
+    if(typeof bv==='string') bv=bv.toLowerCase();
+    if(av<bv) return dir==='asc'?-1:1;
+    if(av>bv) return dir==='asc'?1:-1;
+    return 0;
+  });
+  document.getElementById('riskBody').innerHTML = rows.map(s=>{
+    let cls = '';
+    if(s.stale) cls = 'row-high';
+    else if(s.tier==='High') cls = 'row-warn';
+    if(s.last_audit_engagement) cls = 'row-completed';
+    const tc = s.tier==='High'?'high':s.tier==='Medium'?'med':'low';
+    const justAudited = s.last_audit_engagement
+      ? `<div class="sub" style="color:var(--low);font-weight:600">✓ audited ${s.last_audit_engagement.completed_date} (${esc(s.last_audit_engagement.overall_opinion||'-')})</div>`
+      : '';
+    return `<tr class="${cls}">
+      <td class="editable" data-edit="name" data-id="${s.system_id}">
+        <strong>${esc(s.system_name)}</strong><div class="sub">${esc(s.system_id)}</div>${justAudited}</td>
+      <td class="editable" data-edit="unit" data-id="${s.system_id}">${esc(s.business_unit||'-')}</td>
+      <td><strong>${s.weighted_score}</strong><div class="sub">res ${s.residual_score}</div></td>
+      <td><span class="tier ${tc}">${s.tier}</span></td>
+      <td class="editable" data-edit="last_audit" data-id="${s.system_id}">${esc(s.last_audit||'never')}</td>
+      <td>${s.months_since_last_audit>=999?'∞':s.months_since_last_audit}</td>
+      <td>${s.stale?'⚠️ STALE':(s.overdue_findings?'🔴 '+s.overdue_findings:'✓')}</td>
+      <td>
+        <button class="btn sm" onclick="showEditSystem('${s.system_id}')">Edit</button>
+        <button class="btn sm" onclick="showBreakdown('${s.system_id}')">Why?</button>
+        <button class="btn sm danger" onclick="deleteSystem('${s.system_id}')">×</button>
+      </td></tr>`;
+  }).join('') || `<tr><td colspan="8" class="empty">No systems. Import, Sample, or "+ New Audit".</td></tr>`;
+  document.querySelectorAll('#riskBody td.editable').forEach(td=>{
+    const id = td.dataset.id, field = td.dataset.edit;
+    const sys = state.systems.find(x=>x.system_id===id);
+    if(!sys) return;
+    if(field==='name'){
+      makeEditable(td, sys.system_name, (v, old)=>{
+        captureBefore(); sys.system_name=v;
+        commitChange({type:'edit', entity:'system', entity_id:id, field:'system_name',
+          old_value:old, new_value:v,
+          description:`System "${id}" name: "${old}" → "${v}"`});
+      });
+    } else if(field==='unit'){
+      makeEditable(td, sys.business_unit||'', (v, old)=>{
+        captureBefore(); sys.business_unit=v;
+        commitChange({type:'edit', entity:'system', entity_id:id, field:'business_unit',
+          old_value:old, new_value:v,
+          description:`System "${id}" unit: "${old||'-'}" → "${v||'-'}"`});
+      });
+    } else if(field==='last_audit'){
+      makeEditable(td, sys.last_audit||'', (v, old)=>{
+        captureBefore(); sys.last_audit=v;
+        commitChange({type:'edit', entity:'system', entity_id:id, field:'last_audit',
+          old_value:old, new_value:v,
+          description:`System "${id}" last_audit: "${old||'never'}" → "${v||'never'}"`});
+      }, 'date');
+    }
+  });
+  const total = enriched.length||1;
+  const counts = {High:0,Medium:0,Low:0};
+  enriched.forEach(s=>counts[s.tier]++);
+  const colors = {High:'var(--high)',Medium:'var(--med)',Low:'var(--low)'};
+  document.getElementById('tierBars').innerHTML = ['High','Medium','Low'].map(t=>`
+    <div class="bar-row"><div class="name">${t} Risk</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${counts[t]/total*100}%;background:${colors[t]}"></div></div>
+      <div style="width:60px;text-align:right">${counts[t]} (${Math.round(counts[t]/total*100)}%)</div></div>`).join('');
+  const top = [...enriched].sort((a,b)=>b.weighted_score-a.weighted_score).slice(0,10);
+  const maxS = Math.max(10, ...top.map(s=>s.weighted_score));
+  document.getElementById('topBars').innerHTML = top.map(s=>`
+    <div class="bar-row"><div class="name" title="${esc(s.system_name)}">${esc(s.system_name)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${s.weighted_score/maxS*100}%;
+        background:${s.tier==='High'?'var(--high)':s.tier==='Medium'?'var(--med)':'var(--low)'}"></div></div>
+      <div style="width:50px;text-align:right">${s.weighted_score}</div></div>`).join('') || '<div class="empty">No data</div>';
+}
+
+/* ============================================================
+   LIFECYCLE
+   ============================================================ */
+function renderLifecycle(){
+  const active = state.engagements.filter(e=>!e.completed);
+  const done = state.engagements.filter(e=>e.completed);
+  document.getElementById('kanban').innerHTML = PHASES.map(phase=>{
+    const cards = active.filter(e=>e.phase===phase);
+    return `<div class="col"><h4>${phase} (${cards.length})</h4>
+      ${cards.map(e=>{
+        const days = e.phase_start ? Math.floor((new Date()-new Date(e.phase_start))/(1000*60*60*24)) : 0;
+        const stuck = days>30;
+        return `<div class="card ${stuck?'stuck':''}" onclick="showEngagement('${e.id}')">
+          <div class="name">${esc(e.system_name)}</div>
+          <div class="meta">${esc(e.owner||'unassigned')} · ${days}d</div>
+          ${stuck?'<div class="meta" style="color:var(--high)">⚠️ Stuck</div>':''}
+        </div>`;
+      }).join('')||'<div class="empty">—</div>'}</div>`;
+  }).join('');
+
+  const doneEl = document.getElementById('completedList');
+  if(!done.length){
+    doneEl.innerHTML = '<h3>✓ Completed Engagements</h3><div class="empty">None yet. Complete an engagement in Follow-up to see it here.</div>';
+    return;
+  }
+  doneEl.innerHTML = `<h3>✓ Completed Engagements (${done.length})</h3>
+    <table><thead><tr>
+      <th>System</th><th>Completed</th><th>Opinion</th><th>Findings</th>
+      <th>Recs</th><th>Conclusion</th><th>Actions</th>
+    </tr></thead><tbody>
+    ${done.sort((a,b)=>(b.completed_date||'').localeCompare(a.completed_date||'')).map(e=>{
+      const engFindings = state.findings.filter(f=>f.system_id===e.system_id);
+      const recsWithText = engFindings.filter(f=>f.recommendation && f.recommendation.trim()).length;
+      const opCls = e.overall_opinion==='Satisfactory'?'satisfactory':
+                    e.overall_opinion==='Unsatisfactory'?'unsatisfactory':'needs';
+      return `<tr class="row-completed">
+        <td><strong>${esc(e.system_name)}</strong><div class="sub">${esc(e.owner||'-')}</div></td>
+        <td>${esc(e.completed_date||'-')}</td>
+        <td><span class="tier ${opCls}">${esc(e.overall_opinion||'-')}</span></td>
+        <td>${engFindings.length}</td>
+        <td>${recsWithText}</td>
+        <td>${esc((e.conclusion||'').slice(0,60))}${(e.conclusion||'').length>60?'…':''}</td>
+        <td>
+          <button class="btn sm" onclick="showEngagement('${e.id}')">View</button>
+          <button class="btn sm primary" onclick="showReport('${e.id}')">📄 Report</button>
+          <button class="btn sm" onclick="reopenEngagement('${e.id}')">Reopen</button>
+        </td>
+      </tr>`;
+    }).join('')}
+    </tbody></table>`;
+}
+
+function showEngagement(id){
+  const e = state.engagements.find(x=>x.id===id); if(!e) return;
+  const idx = PHASES.indexOf(e.phase);
+  const next = idx<PHASES.length-1?PHASES[idx+1]:null;
+  const gates = next ? checkGates(e, next) : [];
+  const gatePass = gates.length===0 || allGatesPass(gates);
+  const completeGates = checkCompletionGates(e);
+  const completePass = allGatesPass(completeGates);
+  const engFindings = state.findings.filter(f=>f.system_id===e.system_id);
+
+  if(e.completed){
+    openModal(`
+      <button class="close" onclick="closeModal()">×</button>
+      <h3>${esc(e.system_name)} <span class="tier completed" style="margin-left:8px">✓ Completed</span></h3>
+      <div class="summary-box">
+        <h4>✓ Audit Completed ${esc(e.completed_date||'')}</h4>
+        <div class="summary-row"><span class="label">Overall Opinion</span>
+          <span class="val"><span class="tier ${e.overall_opinion==='Satisfactory'?'satisfactory':e.overall_opinion==='Unsatisfactory'?'unsatisfactory':'needs'}">${esc(e.overall_opinion)}</span></span></div>
+        <div class="summary-row"><span class="label">Engagement Owner</span>
+          <span class="val">${esc(e.owner||'-')}</span></div>
+        <div class="summary-row"><span class="label">Objective</span>
+          <span class="val">${esc(e.objective||'-')}</span></div>
+        <div class="summary-row"><span class="label">Findings</span>
+          <span class="val">${engFindings.length} total · ${engFindings.filter(f=>f.status==='Closed').length} closed · ${engFindings.filter(f=>f.status==='Risk Accepted').length} risk accepted</span></div>
+        <div class="summary-row"><span class="label">Recommendations</span>
+          <span class="val">${engFindings.filter(f=>f.recommendation && f.recommendation.trim()).length}</span></div>
+        <div class="summary-row"><span class="label">Tests Executed</span>
+          <span class="val">${e.tests_recorded||0}</span></div>
+        <div class="summary-row"><span class="label">Report Issued</span>
+          <span class="val">${e.report_issued?'✓ Yes':'No'}</span></div>
+      </div>
+      <div class="panel">
+        <h3>Conclusion</h3>
+        <div style="white-space:pre-wrap;font-size:13px">${esc(e.conclusion||'(none)')}</div>
+      </div>
+      <div class="panel">
+        <h3>Findings & Recommendations</h3>
+        ${engFindings.length === 0 ? '<div class="empty">No findings recorded.</div>' :
+        `<table><thead><tr><th>Finding</th><th>Severity</th><th>Status</th><th>Recommendation</th><th>Management Response</th></tr></thead><tbody>
+          ${engFindings.map(f=>`<tr>
+            <td>${esc(f.description)}</td>
+            <td>${esc(f.severity)}</td>
+            <td>${esc(f.status)}</td>
+            <td>${esc(f.recommendation||'-')}</td>
+            <td>${esc(f.management_response||'-')}</td>
+          </tr>`).join('')}
+        </tbody></table>`}
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+        <button class="btn" onclick="closeModal()">Close</button>
+        <button class="btn primary" onclick="showReport('${id}')">📄 Open Summary Report</button>
+        <button class="btn" onclick="reopenEngagement('${id}')">Reopen Engagement</button>
+      </div>`);
+    return;
+  }
+
+  openModal(`
+    <button class="close" onclick="closeModal()">×</button>
+    <h3>${esc(e.system_name)}</h3>
+    <div class="sub">Phase: <strong>${e.phase}</strong> · Owner: ${esc(e.owner||'-')}</div>
+    <div class="form-row full" style="margin-top:14px">
+      <div><label>Objective</label><textarea id="engObj" rows="2">${esc(e.objective||'')}</textarea></div>
+    </div>
+    <div class="form-row">
+      <div><label>Owner</label><input type="text" id="engOwner" value="${esc(e.owner||'')}"></div>
+      <div><label>Phase Started</label><input type="date" id="engStart" value="${e.phase_start||''}"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Tests Executed</label>
+        <input type="number" id="engTests" value="${e.tests_recorded||0}" min="0"></div>
+      <div><label>Workpapers Reviewed</label>
+        <select id="engWP">
+          <option value="false" ${!e.workpapers_reviewed?'selected':''}>No</option>
+          <option value="true" ${e.workpapers_reviewed?'selected':''}>Yes</option>
+        </select></div>
+    </div>
+    <div class="form-row">
+      <div><label>Report Issued</label>
+        <select id="engReport">
+          <option value="false" ${!e.report_issued?'selected':''}>No</option>
+          <option value="true" ${e.report_issued?'selected':''}>Yes</option>
+        </select></div>
+      <div></div>
+    </div>
+    <div class="form-row full">
+      <div><label>Notes</label><textarea id="engNotes" rows="2">${esc(e.notes||'')}</textarea></div>
+    </div>
+
+    ${e.phase === 'Follow-up' ? `
+      <h4 style="margin:14px 0 6px;font-size:12px;color:var(--muted)">COMPLETION OUTCOME</h4>
+      <div class="form-row">
+        <div><label>Overall Opinion *</label>
+          <select id="engOpinion">
+            <option value="">— select —</option>
+            ${OPINIONS.map(o=>`<option ${o===e.overall_opinion?'selected':''}>${o}</option>`).join('')}
+          </select></div>
+        <div></div>
+      </div>
+      <div class="form-row full">
+        <div><label>Auditor Conclusion *</label>
+          <textarea id="engConclusion" rows="3" placeholder="Summarize overall audit outcome, key recommendations, and management commitment">${esc(e.conclusion||'')}</textarea></div>
+      </div>
+    ` : ''}
+
+    ${next ? renderGateBox(gates) : '<div class="sub">Final phase — see completion gate below.</div>'}
+    ${e.phase === 'Follow-up' ? renderGateBox(completeGates) : ''}
+
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn primary" onclick="saveEngagement('${id}')">Save</button>
+      ${next?`<button class="btn gate" ${gatePass?'':'disabled'} onclick="advanceEngagement('${id}','${next}')"
+        title="${gatePass?'Advance to '+next:'Gate prerequisites not met'}">
+        ${gatePass?'→ Advance to '+next:'🔒 Gate blocked'}</button>`:''}
+      ${e.phase === 'Follow-up' ? `<button class="btn success" ${completePass?'':'disabled'}
+        onclick="completeEngagement('${id}')" title="${completePass?'Mark audit complete':'Complete gate prerequisites first'}">
+        ${completePass?'✓ Complete Audit':'🔒 Complete blocked'}</button>` : ''}
+      <button class="btn danger" onclick="deleteEngagement('${id}')">Delete</button>
+    </div>`);
+}
+
+function saveEngagement(id){
+  const e = state.engagements.find(x=>x.id===id); if(!e) return;
+  const old = { ...e };
+  captureBefore();
+  e.objective = document.getElementById('engObj').value;
+  e.owner = document.getElementById('engOwner').value;
+  e.phase_start = document.getElementById('engStart').value;
+  e.tests_recorded = Number(document.getElementById('engTests').value)||0;
+  e.workpapers_reviewed = document.getElementById('engWP').value==='true';
+  e.report_issued = document.getElementById('engReport').value==='true';
+  e.notes = document.getElementById('engNotes').value;
+  if(e.phase === 'Follow-up'){
+    const opEl = document.getElementById('engOpinion');
+    const concEl = document.getElementById('engConclusion');
+    if(opEl) e.overall_opinion = opEl.value;
+    if(concEl) e.conclusion = concEl.value;
+  }
+  commitChange({type:'edit', entity:'engagement', entity_id:id, field:'multiple',
+    old_value:JSON.stringify(old), new_value:JSON.stringify(e),
+    description:`Engagement "${e.system_name}" updated`});
+  closeModal(); renderLifecycle(); renderOverview(); toast('Engagement saved');
+}
+
+function advanceEngagement(id, next){
+  const e = state.engagements.find(x=>x.id===id); if(!e) return;
+  const gates = checkGates(e, next);
+  if(!allGatesPass(gates)){ toast('Gate prerequisites not met', 'error'); return; }
+  const oldPhase = e.phase;
+  captureBefore();
+  e.phase = next;
+  e.phase_start = new Date().toISOString().slice(0,10);
+  commitChange({type:'gate', entity:'engagement', entity_id:id, field:'phase',
+    old_value:oldPhase, new_value:next,
+    description:`Engagement "${e.system_name}": phase "${oldPhase}" → "${next}"`});
+  closeModal(); renderLifecycle(); renderOverview();
+  toast(`Advanced: ${oldPhase} → ${next}`);
+}
+
+function completeEngagement(id){
+  const e = state.engagements.find(x=>x.id===id); if(!e) return;
+  const gates = checkCompletionGates(e);
+  if(!allGatesPass(gates)){ toast('Completion prerequisites not met', 'error'); return; }
+  const sys = state.systems.find(s=>s.system_id===e.system_id);
+  if(!confirm(`Complete this audit?\n\n` +
+    `System: ${e.system_name}\n` +
+    `Opinion: ${e.overall_opinion}\n\n` +
+    `This will:\n` +
+    `• Mark the engagement completed\n` +
+    `• Update system "last_audit" to today\n` +
+    `• Clear the stale-assurance flag if applicable`)) return;
+
+  const today = new Date().toISOString().slice(0,10);
+  const oldLastAudit = sys ? sys.last_audit : null;
+  captureBefore();
+  e.completed = true;
+  e.completed_date = today;
+  if(sys){
+    sys.last_audit = today;
+  }
+  commitChange({type:'complete', entity:'engagement', entity_id:id, field:'completed',
+    old_value:'false', new_value:`true (${today})`,
+    description:`Engagement "${e.system_name}" COMPLETED — opinion: ${e.overall_opinion}; system last_audit updated ${oldLastAudit||'never'} → ${today}`});
+  closeModal(); renderLifecycle(); renderOverview();
+  toast(`✓ Audit completed: ${e.system_name}`, 'success');
+}
+
+function reopenEngagement(id){
+  const e = state.engagements.find(x=>x.id===id); if(!e) return;
+  if(!confirm('Reopen this engagement? It will move back to active and completion fields will be cleared.')) return;
+  captureBefore();
+  e.completed = false;
+  e.completed_date = null;
+  commitChange({type:'edit', entity:'engagement', entity_id:id, field:'completed',
+    old_value:'true', new_value:'false',
+    description:`Engagement "${e.system_name}" REOPENED`});
+  closeModal(); renderLifecycle(); renderOverview();
+  toast('Engagement reopened');
+}
+
+function deleteEngagement(id){
+  const e = state.engagements.find(x=>x.id===id); if(!e) return;
+  if(!confirm('Delete this engagement?')) return;
+  captureBefore();
+  state.engagements = state.engagements.filter(x=>x.id!==id);
+  commitChange({type:'delete', entity:'engagement', entity_id:id, field:null,
+    old_value:JSON.stringify(e), new_value:null,
+    description:`Engagement "${e.system_name}" deleted`});
+  closeModal(); renderLifecycle(); renderOverview(); toast('Deleted');
+}
+
+function showAddEngagement(){
+  openModal(`
+    <button class="close" onclick="closeModal()">×</button>
+    <h3>New Engagement</h3>
+    <div class="form-row">
+      <div><label>System</label><select id="newEngSys">
+        ${state.systems.map(s=>`<option value="${s.system_id}">${esc(s.system_name)}</option>`).join('')||
+          '<option value="">-- no systems --</option>'}
+      </select></div>
+      <div><label>Owner</label><input type="text" id="newEngOwner"></div>
+    </div>
+    <div class="form-row full"><div><label>Objective</label>
+      <textarea id="newEngObj" rows="2"></textarea></div></div>
+    <button class="btn primary" onclick="createEngagement()">Create</button>`);
+}
+function createEngagement(){
+  const sysId = document.getElementById('newEngSys').value;
+  const sys = state.systems.find(s=>s.system_id===sysId);
+  if(!sys){ alert('Select a system'); return; }
+  const eng = {
+    id:'ENG-'+Date.now(), system_id:sysId, system_name:sys.system_name,
+    owner:document.getElementById('newEngOwner').value,
+    objective:document.getElementById('newEngObj').value,
+    phase:'Planning', phase_start:new Date().toISOString().slice(0,10),
+    tests_recorded:0, workpapers_reviewed:false, report_issued:false, notes:'',
+    completed:false, completed_date:null, conclusion:'', overall_opinion:''
+  };
+  captureBefore();
+  state.engagements.push(eng);
+  commitChange({type:'create', entity:'engagement', entity_id:eng.id, field:null,
+    old_value:null, new_value:JSON.stringify(eng),
+    description:`Engagement created for "${sys.system_name}"`});
+  closeModal(); renderLifecycle(); toast('Engagement created');
+}
+
+/* ============================================================
+   SUMMARY REPORT — printable HTML in new tab
+   ============================================================ */
+function showReport(engagementId){
+  const e = state.engagements.find(x => x.id === engagementId);
+  if(!e) { toast('Engagement not found', 'error'); return; }
+  if(!e.completed){
+    if(!confirm('This engagement is not yet completed. Generate a draft report anyway?')) return;
+  }
+  const sys = state.systems.find(s => s.system_id === e.system_id);
+  const engFindings = state.findings.filter(f => f.system_id === e.system_id);
+  const sysEnriched = sys ? enrichSystem(sys) : null;
+  // Audit trail for this system/engagement
+  const engLog = auditLog.filter(log =>
+    log.entity_id === e.id ||
+    (log.entity === 'engagement' && log.entity_id === e.id) ||
+    (log.entity === 'finding' && engFindings.some(f => f.id === log.entity_id)) ||
+    (log.entity === 'system' && log.entity_id === e.system_id)
+  ).slice(0, 50);
+
+  const today = new Date().toISOString().slice(0,10);
+  const reportId = 'RPT-' + e.id + '-' + today;
+
+  const opColor = e.overall_opinion === 'Satisfactory' ? '#16a34a' :
+                  e.overall_opinion === 'Unsatisfactory' ? '#dc2626' : '#d97706';
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Audit Summary Report — ${esc(e.system_name)} (${reportId})</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #0f172a;
+         margin: 0; padding: 40px; max-width: 900px; margin: 0 auto; line-height: 1.5; }
+  .report-header { border-bottom: 3px solid #0284c7; padding-bottom: 16px; margin-bottom: 24px; }
+  .report-header h1 { font-size: 22px; margin: 0 0 4px; }
+  .report-header .subtitle { color: #64748b; font-size: 13px; }
+  .report-meta { display: flex; justify-content: space-between; font-size: 12px;
+                 color: #64748b; margin-top: 12px; }
+  h2 { font-size: 15px; margin: 28px 0 10px; padding-bottom: 4px;
+       border-bottom: 1px solid #e2e8f0; color: #0284c7;
+       text-transform: uppercase; letter-spacing: 0.5px; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; font-size: 13px; }
+  .info-row { display: flex; justify-content: space-between; padding: 4px 0;
+              border-bottom: 1px dotted #e2e8f0; }
+  .info-row .label { color: #64748b; }
+  .info-row .val { font-weight: 600; text-align: right; }
+  .opinion-banner { background: ${opColor}15; border-left: 4px solid ${opColor};
+                    padding: 12px 16px; margin: 16px 0; }
+  .opinion-banner .op { font-size: 18px; font-weight: 700; color: ${opColor}; }
+  .opinion-banner .op-label { font-size: 11px; color: #64748b;
+                              text-transform: uppercase; letter-spacing: 0.5px; }
+  .conclusion { white-space: pre-wrap; font-size: 13px;
+                background: #f8fafc; padding: 12px; border-radius: 6px;
+                border: 1px solid #e2e8f0; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #e2e8f0;
+           vertical-align: top; }
+  th { background: #f1f5f9; font-weight: 600; font-size: 11px;
+       text-transform: uppercase; letter-spacing: 0.3px; }
+  .sev-sig { color: #dc2626; font-weight: 700; }
+  .sev-def { color: #d97706; font-weight: 600; }
+  .sev-obs { color: #64748b; }
+  .status-closed { color: #16a34a; font-weight: 600; }
+  .status-open { color: #d97706; }
+  .status-accepted { color: #7c3aed; }
+  .trail-entry { font-size: 11px; padding: 4px 0; border-bottom: 1px dotted #e2e8f0; }
+  .trail-entry .time { color: #64748b; }
+  .trail-entry .who { color: #0284c7; font-weight: 600; }
+  .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid #e2e8f0;
+            font-size: 11px; color: #64748b; text-align: center; }
+  .signature-block { display: grid; grid-template-columns: 1fr 1fr; gap: 40px;
+                     margin-top: 30px; font-size: 13px; }
+  .sig-line { border-bottom: 1px solid #0f172a; padding-bottom: 4px; min-height: 40px; }
+  .sig-label { font-size: 11px; color: #64748b; margin-top: 4px; }
+  @media print {
+    body { padding: 20px; }
+    .no-print { display: none; }
+    h2 { page-break-after: avoid; }
+    table { page-break-inside: auto; }
+    tr { page-break-inside: avoid; }
+  }
+  .print-btn { position: fixed; top: 20px; right: 20px; padding: 10px 18px;
+               background: #0284c7; color: white; border: none; border-radius: 6px;
+               cursor: pointer; font-size: 14px; font-weight: 600;
+               box-shadow: 0 2px 8px rgba(0,0,0,.15); z-index: 100; }
+  .print-btn:hover { background: #0369a1; }
+</style>
+</head>
+<body>
+<button class="print-btn no-print" onclick="window.print()">🖨️ Print / Save PDF</button>
+
+<div class="report-header">
+  <h1>IT Audit Summary Report</h1>
+  <div class="subtitle">${esc(e.system_name)} — Risk-Based IT Audit</div>
+  <div class="report-meta">
+    <div>Report ID: <strong>${reportId}</strong></div>
+    <div>Generated: ${today}</div>
+    <div>Generated by: <strong>${esc(getCurrentUser())}</strong></div>
+  </div>
+</div>
+
+<h2>1. Engagement Summary</h2>
+<div class="info-grid">
+  <div class="info-row"><span class="label">System</span>
+    <span class="val">${esc(e.system_name)}</span></div>
+  <div class="info-row"><span class="label">System ID</span>
+    <span class="val">${esc(e.system_id)}</span></div>
+  <div class="info-row"><span class="label">Business Unit</span>
+    <span class="val">${esc(sys?.business_unit || '-')}</span></div>
+  <div class="info-row"><span class="label">System Owner</span>
+    <span class="val">${esc(sys?.owner || '-')}</span></div>
+  <div class="info-row"><span class="label">Engagement Owner</span>
+    <span class="val">${esc(e.owner || '-')}</span></div>
+  <div class="info-row"><span class="label">Audit Status</span>
+    <span class="val">${e.completed ? '✓ Completed ' + esc(e.completed_date || '') : 'In Progress'}</span></div>
+  <div class="info-row"><span class="label">Tests Executed</span>
+    <span class="val">${e.tests_recorded || 0}</span></div>
+  <div class="info-row"><span class="label">Report Issued</span>
+    <span class="val">${e.report_issued ? '✓ Yes' : 'No'}</span></div>
+</div>
+
+<h2>2. Audit Objective</h2>
+<div class="conclusion">${esc(e.objective || '(no objective recorded)')}</div>
+
+${sysEnriched ? `
+<h2>3. System Risk Assessment</h2>
+<table>
+  <thead><tr><th>Risk Factor</th><th>Score (0–10)</th><th>Weight</th><th>Contribution</th></tr></thead>
+  <tbody>
+    ${Object.keys(state.weights).map(k => {
+      const labels = { impact_score:'Likely Impact', materiality_score:'Materiality',
+        control_maturity_score:'Control Maturity', visibility_score:'Public Visibility',
+        entity_factor_score:'Entity/System Factors', audit_management_score:'Audit Management Risk' };
+      return `<tr>
+        <td>${labels[k]}</td>
+        <td>${sysEnriched[k]}</td>
+        <td>${Math.round(state.weights[k]*100)}%</td>
+        <td>${(sysEnriched[k]*state.weights[k]).toFixed(2)}</td>
+      </tr>`;
+    }).join('')}
+    <tr style="font-weight:700;border-top:2px solid #0284c7">
+      <td colspan="3">Weighted Risk Score</td>
+      <td>${sysEnriched.weighted_score}</td>
+    </tr>
+    <tr><td colspan="3">Risk Tier</td>
+      <td><strong style="color:${sysEnriched.tier==='High'?'#dc2626':sysEnriched.tier==='Medium'?'#d97706':'#16a34a'}">${sysEnriched.tier}</strong></td></tr>
+    <tr><td colspan="3">Residual Risk Score (after findings)</td>
+      <td>${sysEnriched.residual_score}</td></tr>
+  </tbody>
+</table>
+` : ''}
+
+<h2>${sysEnriched ? '4' : '3'}. Overall Opinion</h2>
+<div class="opinion-banner">
+  <div class="op-label">Auditor's Overall Opinion</div>
+  <div class="op">${esc(e.overall_opinion || 'Not yet determined')}</div>
+</div>
+
+<h2>${sysEnriched ? '5' : '4'}. Conclusion</h2>
+<div class="conclusion">${esc(e.conclusion || '(no conclusion recorded)')}</div>
+
+<h2>${sysEnriched ? '6' : '5'}. Findings & Recommendations (${engFindings.length})</h2>
+${engFindings.length === 0 ? '<p>No findings recorded for this engagement.</p>' : `
+<table>
+  <thead><tr>
+    <th style="width:25%">Finding</th>
+    <th style="width:14%">Severity</th>
+    <th style="width:14%">Recommendation</th>
+    <th style="width:18%">Management Response</th>
+    <th style="width:10%">Target Date</th>
+    <th style="width:9%">Status</th>
+    <th style="width:10%">Owner</th>
+  </tr></thead>
+  <tbody>
+    ${engFindings.map(f => {
+      const sevCls = f.severity === 'Significant Deficiency' ? 'sev-sig' :
+                     f.severity === 'Deficiency' ? 'sev-def' : 'sev-obs';
+      const stCls = f.status === 'Closed' ? 'status-closed' :
+                    f.status === 'Risk Accepted' ? 'status-accepted' : 'status-open';
+      return `<tr>
+        <td>${esc(f.description)}${f.recurring ? ' <span style="color:#d97706;font-weight:600">[RECURRING]</span>' : ''}</td>
+        <td class="${sevCls}">${esc(f.severity)}</td>
+        <td>${esc(f.recommendation || '-')}</td>
+        <td>${esc(f.management_response || '(pending)')}</td>
+        <td>${esc(f.target_date || '-')}</td>
+        <td class="${stCls}">${esc(f.status)}</td>
+        <td>${esc(f.owner || '-')}</td>
+      </tr>`;
+    }).join('')}
+  </tbody>
+</table>
+`}
+
+<h2>${sysEnriched ? '7' : '6'}. Audit Trail for This Engagement (last ${engLog.length} entries)</h2>
+${engLog.length === 0 ? '<p>No changes recorded.</p>' : `
+<div>
+  ${engLog.map(entry => `
+    <div class="trail-entry">
+      <span class="time">${new Date(entry.timestamp).toLocaleString()}</span>
+      &nbsp;<span class="who">${esc(entry.user || 'Anonymous')}</span>
+      &nbsp;<strong>${esc(entry.type)}</strong>
+      &nbsp;${esc(entry.description)}
+    </div>
+  `).join('')}
+</div>
+`}
+
+<div class="signature-block">
+  <div>
+    <div class="sig-line">&nbsp;</div>
+    <div class="sig-label">Prepared by: ${esc(e.owner || getCurrentUser())}</div>
+    <div class="sig-label">Date: ${today}</div>
+  </div>
+  <div>
+    <div class="sig-line">&nbsp;</div>
+    <div class="sig-label">Reviewed by: _____________________</div>
+    <div class="sig-label">Date: _____________________</div>
+  </div>
+</div>
+
+<div class="footer">
+  Generated by Risk-Based IT Audit Dashboard v5 · Report ID ${reportId}<br>
+  This report is auto-generated from dashboard data. Verify before distribution.
+</div>
+</body>
+</html>`;
+
+  const w = window.open('', '_blank');
+  if(!w){
+    alert('Pop-up blocked. Allow pop-ups for this page, or copy the report HTML manually.');
+    return;
+  }
+  w.document.write(html);
+  w.document.close();
+  toast('Report opened in new tab — use Print / Save PDF', 'success');
+}
+
+/* ============================================================
+   FINDINGS
+   ============================================================ */
+function renderFindings(){
+  const filter = document.getElementById('findingStatusFilter').value;
+  const rows = state.findings.filter(f=>!filter||f.status===filter);
+  const now = new Date();
+  const overdue = state.findings.filter(f=>f.target_date && new Date(f.target_date)<now &&
+    f.status!=='Closed' && f.status!=='Risk Accepted');
+  document.getElementById('overdueFindings').innerHTML = overdue.length
+    ? `<table><thead><tr><th>ID</th><th>System</th><th>Finding</th>
+       <th>Owner</th><th>Target</th><th>Days Overdue</th><th>Severity</th></tr></thead><tbody>
+       ${overdue.map(f=>{
+         const days = Math.floor((now-new Date(f.target_date))/(1000*60*60*24));
+         return `<tr class="row-high"><td>${esc(f.id)}</td><td>${esc(f.system_name)}</td>
+           <td>${esc(f.description)}</td><td>${esc(f.owner||'-')}</td>
+           <td>${f.target_date}</td><td><strong style="color:var(--high)">${days}d</strong></td>
+           <td>${esc(f.severity)}</td></tr>`;
+       }).join('')}</tbody></table>`
+    : '<div class="empty">No overdue findings. 🎉</div>';
+  document.getElementById('findingsBody').innerHTML = rows.map(f=>{
+    const daysOpen = f.created ? Math.floor((now-new Date(f.created))/(1000*60*60*24)) : 0;
+    return `<tr class="${f.recurring?'row-warn':''}">
+      <td>${esc(f.id)}</td><td>${esc(f.system_name)}</td>
+      <td class="editable" data-fedit="description" data-fid="${f.id}">${esc(f.description)}</td>
+      <td class="editable" data-fedit="severity" data-fid="${f.id}">${esc(f.severity)}</td>
+      <td class="editable" data-fedit="owner" data-fid="${f.id}">${esc(f.owner||'-')}</td>
+      <td class="editable" data-fedit="target_date" data-fid="${f.id}">${f.target_date||'-'}</td>
+      <td class="editable" data-fedit="status" data-fid="${f.id}">${esc(f.status)}</td>
+      <td>${daysOpen}</td>
+      <td class="editable" data-fedit="recurring" data-fid="${f.id}">${f.recurring?'🔁 YES':'—'}</td>
+      <td><button class="btn sm" onclick="showEditFinding('${f.id}')">Edit</button>
+        <button class="btn sm danger" onclick="deleteFinding('${f.id}')">×</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="10" class="empty">No findings recorded.</td></tr>';
+  document.querySelectorAll('#findingsBody td.editable').forEach(td=>{
+    const id = td.dataset.fid, field = td.dataset.fedit;
+    const f = state.findings.find(x=>x.id===id); if(!f) return;
+    const logEdit = (v, old) => commitChange({
+      type:'edit', entity:'finding', entity_id:id, field,
+      old_value:old, new_value:v,
+      description:`Finding ${id} ${field}: "${old??'-'}" → "${v??'-'}"`
+    });
+    if(field==='severity'){
+      makeEditable(td, f.severity, (v,old)=>{
+        captureBefore(); f.severity=v; logEdit(v,old);
+      }, 'text', ['Significant Deficiency','Deficiency','Observation']);
+    } else if(field==='status'){
+      makeEditable(td, f.status, (v,old)=>{
+        captureBefore(); f.status=v; logEdit(v,old);
+      }, 'text', ['Not Started','In Progress','Pending Validation','Closed','Risk Accepted']);
+    } else if(field==='recurring'){
+      makeEditable(td, f.recurring?'Yes':'No', (v,old)=>{
+        captureBefore(); f.recurring=(v==='Yes');
+        commitChange({type:'edit', entity:'finding', entity_id:id, field:'recurring',
+          old_value:old, new_value:v,
+          description:`Finding ${id} recurring: "${old}" → "${v}"`});
+      }, 'text', ['Yes','No']);
+    } else if(field==='target_date'){
+      makeEditable(td, f.target_date||'', (v,old)=>{
+        captureBefore(); f.target_date=v; logEdit(v,old);
+      }, 'date');
+    } else {
+      makeEditable(td, f[field]||'', (v,old)=>{
+        captureBefore(); f[field]=v; logEdit(v,old);
+      });
+    }
+  });
+}
+function showAddFinding(){
+  openModal(`
+    <button class="close" onclick="closeModal()">×</button>
+    <h3>New Finding</h3>
+    <div class="form-row">
+      <div><label>System</label><select id="fSys">
+        ${state.systems.map(s=>`<option value="${s.system_id}">${esc(s.system_name)}</option>`).join('')||
+          '<option value="">-- no systems --</option>'}
+      </select></div>
+      <div><label>Severity</label><select id="fSev">
+        <option>Significant Deficiency</option><option>Deficiency</option><option>Observation</option>
+      </select></div>
+    </div>
+    <div class="form-row full"><div><label>Description</label>
+      <textarea id="fDesc" rows="2"></textarea></div></div>
+    <div class="form-row full"><div><label>Auditor Recommendation *</label>
+      <textarea id="fRecText" rows="2" placeholder="What the auditor recommends should be done"></textarea></div></div>
+    <div class="form-row">
+      <div><label>Owner</label><input type="text" id="fOwner"></div>
+      <div><label>Target Date</label><input type="date" id="fTarget"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Status</label><select id="fStatus">
+        <option>Not Started</option><option>In Progress</option>
+        <option>Pending Validation</option><option>Closed</option>
+        <option>Risk Accepted</option></select></div>
+      <div><label>Recurring?</label><select id="fRec">
+        <option value="false">No</option><option value="true">Yes</option></select></div>
+    </div>
+    <div class="form-row full"><div><label>Management Response</label>
+      <textarea id="fMgmt" rows="2" placeholder="Management's agreed response (required before Reporting phase)"></textarea></div></div>
+    <button class="btn primary" onclick="createFinding()">Create</button>`);
+}
+function createFinding(){
+  const sysId = document.getElementById('fSys').value;
+  const sys = state.systems.find(s=>s.system_id===sysId);
+  if(!sys){ alert('Select a system'); return; }
+  const f = {
+    id:'F-'+Date.now().toString().slice(-6), system_id:sysId, system_name:sys.system_name,
+    description:document.getElementById('fDesc').value,
+    severity:document.getElementById('fSev').value,
+    recommendation:document.getElementById('fRecText').value,
+    owner:document.getElementById('fOwner').value,
+    target_date:document.getElementById('fTarget').value,
+    status:document.getElementById('fStatus').value,
+    recurring:document.getElementById('fRec').value==='true',
+    management_response:document.getElementById('fMgmt').value,
+    action_plan_agreed:false,
+    created:new Date().toISOString().slice(0,10)
+  };
+  captureBefore();
+  state.findings.push(f);
+  commitChange({type:'create', entity:'finding', entity_id:f.id, field:null,
+    old_value:null, new_value:JSON.stringify(f),
+    description:`Finding created for "${sys.system_name}": ${f.description.slice(0,60)}`});
+  closeModal(); renderFindings(); renderOverview(); toast('Finding created');
+}
+function showEditFinding(id){
+  const f = state.findings.find(x=>x.id===id); if(!f) return;
+  openModal(`
+    <button class="close" onclick="closeModal()">×</button>
+    <h3>Edit Finding ${esc(f.id)}</h3>
+    <div class="form-row full"><div><label>Description</label>
+      <textarea id="efDesc" rows="2">${esc(f.description)}</textarea></div></div>
+    <div class="form-row full"><div><label>Auditor Recommendation *</label>
+      <textarea id="efRecText" rows="2">${esc(f.recommendation||'')}</textarea></div></div>
+    <div class="form-row">
+      <div><label>Severity</label><select id="efSev">
+        ${['Significant Deficiency','Deficiency','Observation'].map(s=>
+          `<option ${s===f.severity?'selected':''}>${s}</option>`).join('')}</select></div>
+      <div><label>Status</label><select id="efStatus">
+        ${['Not Started','In Progress','Pending Validation','Closed','Risk Accepted'].map(s=>
+          `<option ${s===f.status?'selected':''}>${s}</option>`).join('')}</select></div>
+    </div>
+    <div class="form-row">
+      <div><label>Owner</label><input type="text" id="efOwner" value="${esc(f.owner||'')}"></div>
+      <div><label>Target Date</label><input type="date" id="efTarget" value="${f.target_date||''}"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Recurring?</label><select id="efRec">
+        <option value="false" ${!f.recurring?'selected':''}>No</option>
+        <option value="true" ${f.recurring?'selected':''}>Yes</option></select></div>
+      <div><label>Action Plan Agreed</label><select id="efAction">
+        <option value="false" ${!f.action_plan_agreed?'selected':''}>No</option>
+        <option value="true" ${f.action_plan_agreed?'selected':''}>Yes</option></select></div>
+    </div>
+    <div class="form-row full"><div><label>Management Response</label>
+      <textarea id="efMgmt" rows="2">${esc(f.management_response||'')}</textarea></div></div>
+    <button class="btn primary" onclick="saveFinding('${id}')">Save</button>`);
+}
+function saveFinding(id){
+  const f = state.findings.find(x=>x.id===id); if(!f) return;
+  const old = { ...f };
+  captureBefore();
+  f.description = document.getElementById('efDesc').value;
+  f.recommendation = document.getElementById('efRecText').value;
+  f.severity = document.getElementById('efSev').value;
+  f.status = document.getElementById('efStatus').value;
+  f.owner = document.getElementById('efOwner').value;
+  f.target_date = document.getElementById('efTarget').value;
+  f.recurring = document.getElementById('efRec').value==='true';
+  f.action_plan_agreed = document.getElementById('efAction').value==='true';
+  f.management_response = document.getElementById('efMgmt').value;
+  commitChange({type:'edit', entity:'finding', entity_id:id, field:'multiple',
+    old_value:JSON.stringify(old), new_value:JSON.stringify(f),
+    description:`Finding ${id} updated`});
+  closeModal(); renderFindings(); renderOverview(); toast('Finding saved');
+}
+function deleteFinding(id){
+  const f = state.findings.find(x=>x.id===id); if(!f) return;
+  if(!confirm('Delete this finding?')) return;
+  captureBefore();
+  state.findings = state.findings.filter(x=>x.id!==id);
+  commitChange({type:'delete', entity:'finding', entity_id:id, field:null,
+    old_value:JSON.stringify(f), new_value:null,
+    description:`Finding ${id} deleted`});
+  renderFindings(); renderOverview(); toast('Deleted');
+}
+
+/* ============================================================
+   AUDIT PLAN
+   ============================================================ */
+function generatePlan(){
+  const hours = Number(document.getElementById('planHours').value)||400;
+  const priorities = document.getElementById('planPriorities').value
+    .split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+  const enriched = state.systems.map(enrichSystem);
+  enriched.forEach(s=>{
+    let p = s.weighted_score*10;
+    if(s.stale) p+=25;
+    if(s.overdue_findings>0) p+=15*s.overdue_findings;
+    if(s.recurring_count>0) p+=20*s.recurring_count;
+    const text = (s.system_name+' '+(s.business_unit||'')+' '+(s.notes||'')).toLowerCase();
+    if(priorities.some(k=>text.includes(k))) p+=20;
+    s.plan_priority = Math.round(p);
+    s.est_hours = s.tier==='High'?80:s.tier==='Medium'?50:30;
+    s.rationale = [];
+    if(s.tier==='High') s.rationale.push('High risk');
+    if(s.stale) s.rationale.push('stale assurance');
+    if(s.overdue_findings) s.rationale.push(`${s.overdue_findings} overdue findings`);
+    if(s.recurring_count) s.rationale.push(`${s.recurring_count} recurring findings`);
+    if(priorities.some(k=>text.includes(k))) s.rationale.push('matches strategic priority');
+    if(!s.rationale.length) s.rationale.push('baseline coverage');
+  });
+  const sorted = [...enriched].sort((a,b)=>b.plan_priority-a.plan_priority);
+  let cum = 0;
+  sorted.forEach(s=>{
+    s.selected = cum + s.est_hours <= hours;
+    if(s.selected) cum += s.est_hours;
+  });
+  document.getElementById('planOutput').innerHTML = `
+    <table><thead><tr><th>#</th><th>System</th><th>Priority</th>
+      <th>Rationale</th><th>Est. Hours</th><th>Cumulative</th><th>Selected</th></tr></thead><tbody>
+      ${sorted.map((s,i)=>{
+        let c=0; for(let j=0;j<=i;j++) if(sorted[j].selected) c+=sorted[j].est_hours;
+        return `<tr class="${s.selected?(s.tier==='High'?'row-warn':''):''}">
+          <td>${i+1}</td><td>${esc(s.system_name)}</td>
+          <td><strong>${s.plan_priority}</strong></td>
+          <td>${esc(s.rationale.join(', '))}</td>
+          <td>${s.est_hours}</td><td>${s.selected?c:'—'}</td>
+          <td>${s.selected?'✅':'—'}</td></tr>`;
+      }).join('')}</tbody></table>
+    <div class="sub" style="margin-top:10px">
+      Total hours used: ${cum} / ${hours}.
+      Selected: ${sorted.filter(s=>s.selected).length} of ${sorted.length} systems.</div>`;
+}
+
+/* ============================================================
+   AUDIT LOG VIEW — with user attribution
+   ============================================================ */
+function renderAuditLog(){
+  const el = document.getElementById('auditLog');
+  if(!auditLog.length){
+    el.innerHTML = '<div class="empty">No changes logged yet.</div>';
+    return;
+  }
+  el.innerHTML = auditLog.map(entry=>{
+    const typeBadge = entry.type === 'undo' ? 'edit' :
+                      entry.type === 'complete' ? 'complete' :
+                      entry.type === 'user' ? 'edit' : entry.type;
+    const time = new Date(entry.timestamp).toLocaleString();
+    return `<div class="log-entry">
+      <div class="time">${time}</div>
+      <div class="who" title="${esc(entry.user||'Anonymous')}">${esc(entry.user||'Anonymous')}</div>
+      <div class="desc">
+        <span class="badge ${typeBadge}">${entry.type}</span>
+        <span style="margin-left:6px">${esc(entry.description)}</span>
+        ${entry.field && entry.old_value!==null ? `
+          <div style="margin-top:3px;font-size:11px">
+            <span class="field">${esc(entry.field)}</span>:
+            <span class="old">${esc(String(entry.old_value).slice(0,80))}</span>
+            → <span class="new">${esc(String(entry.new_value||'').slice(0,80))}</span>
+          </div>`:''}
+      </div>
+      ${entry.type !== 'undo' && entry.type !== 'redo' && entry.type !== 'user' ? `
+        <button class="btn sm undo-btn" onclick="undoToEntry('${entry.id}')" title="Undo this change">
+          ↶ Undo</button>`:''}
+    </div>`;
+  }).join('');
+}
+function undoToEntry(entryId){
+  const idx = undoStack.findIndex(e => e.id === entryId);
+  if(idx < 0){ toast('That change is no longer in the undo stack', 'error'); return; }
+  let count = 0;
+  while(undoStack.length > idx){ undo(); count++; }
+  toast(`Undid ${count} change(s)`);
+}
+
+/* ============================================================
+   CONFIG
+   ============================================================ */
+function renderWeights(){
+  const labels = { impact_score:'Likely Impact', materiality_score:'Materiality',
+    control_maturity_score:'Control Maturity', visibility_score:'Public Visibility',
+    entity_factor_score:'Entity/System Factors', audit_management_score:'Audit Management Risk' };
+  document.getElementById('weightsForm').innerHTML = Object.entries(state.weights).map(([k,v])=>`
+    <div class="form-row">
+      <div><label>${labels[k]||k}</label>
+        <input type="number" id="w_${k}" value="${v}" step="0.01" min="0" max="1" oninput="updateWeightSum()"></div>
+      <div><label>Weight (%)</label><div class="sub" id="pct_${k}">${Math.round(v*100)}%</div></div>
+    </div>`).join('');
+  updateWeightSum();
+}
+function updateWeightSum(){
+  let sum=0;
+  for(const k in state.weights){
+    const el = document.getElementById('w_'+k);
+    if(el){ const v=Number(el.value)||0; sum+=v;
+      const pct = document.getElementById('pct_'+k);
+      if(pct) pct.textContent = Math.round(v*100)+'%'; }
+  }
+  const hint = document.getElementById('weightsHint');
+  hint.textContent = `Current sum: ${(sum*100).toFixed(1)}%` +
+    (Math.abs(sum-1)>0.001?' ⚠️ must equal 100%':' ✓');
+  hint.style.color = Math.abs(sum-1)>0.001?'var(--warn)':'var(--low)';
+}
+function saveWeights(){
+  let sum=0; const next={};
+  for(const k in state.weights){
+    const v = Number(document.getElementById('w_'+k).value)||0;
+    next[k]=v; sum+=v;
+  }
+  if(Math.abs(sum-1)>0.001){ alert('Weights must sum to 100%'); return; }
+  const old = { ...state.weights };
+  captureBefore();
+  state.weights = next;
+  commitChange({type:'edit', entity:'weight', entity_id:'model', field:'weights',
+    old_value:JSON.stringify(old), new_value:JSON.stringify(next),
+    description:'Risk model weights adjusted'});
+  renderWeights(); renderOverview(); toast('Weights saved');
+}
+function renderGateRulesDoc(){
+  document.getElementById('gateRulesDoc').innerHTML = `
+    <table><thead><tr><th>Transition</th><th>Required Prerequisites</th></tr></thead><tbody>
+      <tr><td><strong>Planning → Fieldwork</strong></td>
+        <td>• Engagement objective defined<br>• Owner assigned<br>• Risk score computed</td></tr>
+      <tr><td><strong>Fieldwork → Findings Drafting</strong></td>
+        <td>• Workpapers marked reviewed<br>• At least 1 test result recorded</td></tr>
+      <tr><td><strong>Findings Drafting → Reporting</strong></td>
+        <td>• Every finding has auditor recommendation<br>• Every finding has management response<br>• Every finding has target date</td></tr>
+      <tr><td><strong>Reporting → Follow-up</strong></td>
+        <td>• Final report issued<br>• All findings have agreed action plan</td></tr>
+      <tr><td><strong>Follow-up → Complete</strong></td>
+        <td>• All findings Closed or Risk Accepted<br>• Overall opinion selected<br>• Auditor conclusion recorded</td></tr>
+    </tbody></table>
+    <p class="sub" style="margin-top:10px">
+      Completion auto-updates the system's last_audit date, clears the stale-assurance flag,
+      and enables the printable Summary Report.</p>`;
+}
+
+/* ============================================================
+   WIZARD
+   ============================================================ */
+let wizardData = { step:1, system:null, engagement:null, finding:null };
+function startWizard(){
+  wizardData = { step:1, system:{
+    system_id:'SYS-'+Date.now().toString().slice(-5), system_name:'',
+    business_unit:'', owner:'', last_audit:'', notes:'',
+    impact_score:5, materiality_score:5, control_maturity_score:5,
+    visibility_score:5, entity_factor_score:5, audit_management_score:5
+  }, engagement:{ owner:'', objective:'', phase:'Planning' }, finding:null };
+  renderWizard();
+}
+function renderWizard(){
+  const w = wizardData;
+  const steps = ['System','Engagement','Finding (optional)','Review'];
+  const stepsHtml = steps.map((s,i)=>{
+    const n = i+1;
+    const cls = n<w.step?'done':n===w.step?'active':'';
+    return `<div class="step ${cls}">${n}. ${s}</div>`;
+  }).join('');
+  if(w.step===1){
+    const s = w.system;
+    openModal(`
+      <button class="close" onclick="closeModal()">×</button>
+      <h3>New Audit — Step 1 of 4: System</h3>
+      <div class="wizard-steps">${stepsHtml}</div>
+      <div class="form-row">
+        <div><label>System ID</label><input type="text" id="wz_id" value="${esc(s.system_id)}"></div>
+        <div><label>System Name *</label><input type="text" id="wz_name" value="${esc(s.system_name)}" oninput="wizardUpdate()"></div>
+      </div>
+      <div class="form-row">
+        <div><label>Business Unit</label><input type="text" id="wz_unit" value="${esc(s.business_unit)}" oninput="wizardUpdate()"></div>
+        <div><label>Owner</label><input type="text" id="wz_owner" value="${esc(s.owner)}" oninput="wizardUpdate()"></div>
+      </div>
+      <div class="form-row">
+        <div><label>Last Audit</label><input type="date" id="wz_audit" value="${s.last_audit}"></div>
+        <div><label>Notes</label><input type="text" id="wz_notes" value="${esc(s.notes)}"></div>
+      </div>
+      <h4 style="font-size:12px;margin:12px 0 6px;color:var(--muted)">RISK SCORES (0–10)</h4>
+      <div class="form-row three">
+        <div><label>Impact</label><input type="number" id="wz_impact" value="${s.impact_score}" min="0" max="10" step="0.5" oninput="wizardUpdate()"></div>
+        <div><label>Materiality</label><input type="number" id="wz_mat" value="${s.materiality_score}" min="0" max="10" step="0.5" oninput="wizardUpdate()"></div>
+        <div><label>Control Maturity</label><input type="number" id="wz_ctrl" value="${s.control_maturity_score}" min="0" max="10" step="0.5" oninput="wizardUpdate()"></div>
+      </div>
+      <div class="form-row three">
+        <div><label>Visibility</label><input type="number" id="wz_vis" value="${s.visibility_score}" min="0" max="10" step="0.5" oninput="wizardUpdate()"></div>
+        <div><label>Entity Factors</label><input type="number" id="wz_ent" value="${s.entity_factor_score}" min="0" max="10" step="0.5" oninput="wizardUpdate()"></div>
+        <div><label>Audit Mgmt</label><input type="number" id="wz_aud" value="${s.audit_management_score}" min="0" max="10" step="0.5" oninput="wizardUpdate()"></div>
+      </div>
+      <div class="live-preview" id="wz_preview">Calculating...</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+        <button class="btn" onclick="closeModal()">Cancel</button>
+        <button class="btn primary" onclick="wizardNext()">Next: Engagement →</button>
+      </div>`);
+    wizardUpdate();
+  } else if(w.step===2){
+    const e = w.engagement;
+    openModal(`
+      <button class="close" onclick="closeModal()">×</button>
+      <h3>New Audit — Step 2 of 4: Engagement</h3>
+      <div class="wizard-steps">${stepsHtml}</div>
+      <div class="sub" style="margin-bottom:10px">System: <strong>${esc(w.system.system_name)}</strong></div>
+      <div class="form-row full"><div><label>Audit Objective *</label>
+        <textarea id="wz_obj" rows="2">${esc(e.objective)}</textarea></div></div>
+      <div class="form-row">
+        <div><label>Engagement Owner</label><input type="text" id="wz_eowner" value="${esc(e.owner)}"></div>
+        <div><label>Starting Phase</label><select id="wz_phase">
+          ${PHASES.map(p=>`<option ${p===e.phase?'selected':''}>${p}</option>`).join('')}</select></div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px">
+        <button class="btn" onclick="wizardBack()">← Back</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn" onclick="wizardSkipFinding()">Skip finding →</button>
+          <button class="btn primary" onclick="wizardNext()">Next: Finding →</button>
+        </div>
+      </div>`);
+  } else if(w.step===3){
+    const f = w.finding || { description:'', recommendation:'', severity:'Deficiency', owner:'', target_date:'', status:'Not Started', recurring:false };
+    openModal(`
+      <button class="close" onclick="closeModal()">×</button>
+      <h3>New Audit — Step 3 of 4: First Finding (optional)</h3>
+      <div class="wizard-steps">${stepsHtml}</div>
+      <div class="sub" style="margin-bottom:10px">Add a first finding now, or skip and add later.</div>
+      <div class="form-row full"><div><label>Finding Description</label>
+        <textarea id="wz_fdesc" rows="2">${esc(f.description)}</textarea></div></div>
+      <div class="form-row full"><div><label>Auditor Recommendation</label>
+        <textarea id="wz_frec" rows="2">${esc(f.recommendation||'')}</textarea></div></div>
+      <div class="form-row">
+        <div><label>Severity</label><select id="wz_fsev">
+          ${['Significant Deficiency','Deficiency','Observation'].map(s=>
+            `<option ${s===f.severity?'selected':''}>${s}</option>`).join('')}</select></div>
+        <div><label>Status</label><select id="wz_fstatus">
+          ${['Not Started','In Progress','Pending Validation','Closed','Risk Accepted'].map(s=>
+            `<option ${s===f.status?'selected':''}>${s}</option>`).join('')}</select></div>
+      </div>
+      <div class="form-row">
+        <div><label>Owner</label><input type="text" id="wz_fowner" value="${esc(f.owner)}"></div>
+        <div><label>Target Date</label><input type="date" id="wz_ftarget" value="${f.target_date}"></div>
+      </div>
+      <div class="form-row"><div><label>Recurring?</label><select id="wz_frec">
+        <option value="false" ${!f.recurring?'selected':''}>No</option>
+        <option value="true" ${f.recurring?'selected':''}>Yes</option></select></div></div>
+      <div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px">
+        <button class="btn" onclick="wizardBack()">← Back</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn" onclick="wizardSkipFinding()">Skip</button>
+          <button class="btn primary" onclick="wizardNext()">Next: Review →</button>
+        </div>
+      </div>`);
+  } else if(w.step===4){
+    const s = w.system, e = w.engagement, f = w.finding;
+    const score = computeScore(s);
+    const tier = computeTier(score);
+    openModal(`
+      <button class="close" onclick="closeModal()">×</button>
+      <h3>New Audit — Step 4 of 4: Review</h3>
+      <div class="wizard-steps">${stepsHtml}</div>
+      <div class="panel"><h3>System</h3>
+        <div class="sub">${esc(s.system_name)} (${esc(s.system_id)}) · ${esc(s.business_unit||'-')}</div>
+        <div class="sub">Score: <strong>${score}</strong> · Tier: <strong>${tier}</strong></div></div>
+      <div class="panel"><h3>Engagement</h3>
+        <div class="sub">Objective: ${esc(e.objective||'-')}</div>
+        <div class="sub">Owner: ${esc(e.owner||'-')} · Phase: ${esc(e.phase)}</div></div>
+      ${f?`<div class="panel"><h3>Finding</h3>
+        <div class="sub">${esc(f.description)}</div>
+        <div class="sub">Recommendation: ${esc(f.recommendation||'-')}</div>
+        <div class="sub">Severity: ${esc(f.severity)} · Status: ${esc(f.status)}</div></div>`:
+        '<div class="sub">No finding added.</div>'}
+      <div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px">
+        <button class="btn" onclick="wizardBack()">← Back</button>
+        <button class="btn primary" onclick="wizardFinish()">Create Everything ✓</button>
+      </div>`);
+  }
+}
+function wizardUpdate(){
+  if(wizardData.step!==1) return;
+  const s = wizardData.system;
+  const get = id => document.getElementById(id)?.value;
+  s.system_id = get('wz_id')||s.system_id;
+  s.system_name = get('wz_name')||'';
+  s.business_unit = get('wz_unit')||'';
+  s.owner = get('wz_owner')||'';
+  s.last_audit = get('wz_audit')||'';
+  s.notes = get('wz_notes')||'';
+  s.impact_score = Number(get('wz_impact'))||0;
+  s.materiality_score = Number(get('wz_mat'))||0;
+  s.control_maturity_score = Number(get('wz_ctrl'))||0;
+  s.visibility_score = Number(get('wz_vis'))||0;
+  s.entity_factor_score = Number(get('wz_ent'))||0;
+  s.audit_management_score = Number(get('wz_aud'))||0;
+  const score = computeScore(s), tier = computeTier(score);
+  const months = monthsSince(s.last_audit);
+  const stale = tier==='High' && months>12;
+  const prev = document.getElementById('wz_preview');
+  if(prev) prev.innerHTML = `
+    <div>Live score: <span class="score">${score}</span>
+      <span class="tier ${tier==='High'?'high':tier==='Medium'?'med':'low'}" style="margin-left:8px">${tier}</span>
+      ${stale?'<span style="color:var(--high);margin-left:8px">⚠️ STALE</span>':''}</div>
+    <div class="sub" style="margin-top:4px">Months since last audit: ${months>=999?'∞':months}</div>`;
+}
+function wizardNext(){
+  const w = wizardData;
+  if(w.step===1){
+    if(!w.system.system_name){ alert('System name required'); return; }
+    w.step = 2; renderWizard();
+  } else if(w.step===2){
+    w.engagement.objective = document.getElementById('wz_obj').value;
+    w.engagement.owner = document.getElementById('wz_eowner').value;
+    w.engagement.phase = document.getElementById('wz_phase').value;
+    if(!w.engagement.objective){ alert('Objective required'); return; }
+    w.step = 3; renderWizard();
+  } else if(w.step===3){
+    const desc = document.getElementById('wz_fdesc').value.trim();
+    if(!desc){ w.finding = null; w.step = 4; renderWizard(); return; }
+    w.finding = {
+      description:desc,
+      recommendation:document.getElementById('wz_frec').value,
+      severity:document.getElementById('wz_fsev').value,
+      status:document.getElementById('wz_fstatus').value,
+      owner:document.getElementById('wz_fowner').value,
+      target_date:document.getElementById('wz_ftarget').value,
+      recurring:document.getElementById('wz_frec').value==='true'
+    };
+    w.step = 4; renderWizard();
+  }
+}
+function wizardBack(){ if(wizardData.step>1){ wizardData.step--; renderWizard(); } }
+function wizardSkipFinding(){ wizardData.finding = null; wizardData.step = 4; renderWizard(); }
+function wizardFinish(){
+  const w = wizardData;
+  if(state.systems.some(s=>s.system_id===w.system.system_id)){
+    alert('System ID exists.'); return;
+  }
+  captureBefore();
+  state.systems.push({ ...w.system });
+  const eng = {
+    id:'ENG-'+Date.now(), system_id:w.system.system_id,
+    system_name:w.system.system_name, owner:w.engagement.owner,
+    objective:w.engagement.objective, phase:w.engagement.phase,
+    phase_start:new Date().toISOString().slice(0,10),
+    tests_recorded:0, workpapers_reviewed:false, report_issued:false, notes:'',
+    completed:false, completed_date:null, conclusion:'', overall_opinion:''
+  };
+  state.engagements.push(eng);
+  let findingCreated = false;
+  if(w.finding){
+    state.findings.push({
+      id:'F-'+Date.now().toString().slice(-6),
+      system_id:w.system.system_id, system_name:w.system.system_name,
+      description:w.finding.description, severity:w.finding.severity,
+      recommendation:w.finding.recommendation || '',
+      owner:w.finding.owner, target_date:w.finding.target_date,
+      status:w.finding.status, recurring:w.finding.recurring,
+      management_response:'', action_plan_agreed:false,
+      created:new Date().toISOString().slice(0,10)
+    });
+    findingCreated = true;
+  }
+  commitChange({type:'create', entity:'system', entity_id:w.system.system_id, field:null,
+    old_value:null, new_value:JSON.stringify(w.system),
+    description:`New audit created: "${w.system.system_name}" + engagement${findingCreated?' + finding':''}`});
+  closeModal(); renderOverview(); showView('overview');
+  toast(`Created: ${w.system.system_name} + engagement${findingCreated?' + finding':''}`);
+}
+
+/* ============================================================
+   SYSTEM CRUD
+   ============================================================ */
+function showAddSystem(){ showSystemModal(null); }
+function showEditSystem(id){ const s=state.systems.find(x=>x.system_id===id); if(s) showSystemModal(s); }
+function showSystemModal(sys){
+  const isEdit = !!sys;
+  const s = sys || { system_id:'SYS-'+Date.now().toString().slice(-5),
+    system_name:'', business_unit:'', owner:'', last_audit:'', notes:'',
+    impact_score:5, materiality_score:5, control_maturity_score:5,
+    visibility_score:5, entity_factor_score:5, audit_management_score:5 };
+  openModal(`
+    <button class="close" onclick="closeModal()">×</button>
+    <h3>${isEdit?'Edit':'Add'} System</h3>
+    <div class="form-row">
+      <div><label>System ID</label><input type="text" id="s_id" value="${esc(s.system_id)}" ${isEdit?'readonly':''}></div>
+      <div><label>System Name</label><input type="text" id="s_name" value="${esc(s.system_name)}"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Business Unit</label><input type="text" id="s_unit" value="${esc(s.business_unit||'')}"></div>
+      <div><label>Owner</label><input type="text" id="s_owner" value="${esc(s.owner||'')}"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Last Audit</label><input type="date" id="s_audit" value="${s.last_audit||''}"></div>
+      <div></div>
+    </div>
+    <h4 style="margin:14px 0 6px;font-size:12px;color:var(--muted)">SCORES (0–10)</h4>
+    <div class="form-row">
+      <div><label>Impact</label><input type="number" id="s_impact_score" value="${s.impact_score}" min="0" max="10" step="0.5"></div>
+      <div><label>Materiality</label><input type="number" id="s_materiality_score" value="${s.materiality_score}" min="0" max="10" step="0.5"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Control Maturity</label><input type="number" id="s_control_maturity_score" value="${s.control_maturity_score}" min="0" max="10" step="0.5"></div>
+      <div><label>Visibility</label><input type="number" id="s_visibility_score" value="${s.visibility_score}" min="0" max="10" step="0.5"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Entity Factors</label><input type="number" id="s_entity_factor_score" value="${s.entity_factor_score}" min="0" max="10" step="0.5"></div>
+      <div><label>Audit Mgmt</label><input type="number" id="s_audit_management_score" value="${s.audit_management_score}" min="0" max="10" step="0.5"></div>
+    </div>
+    <div class="form-row full"><div><label>Notes</label>
+      <textarea id="s_notes" rows="2">${esc(s.notes||'')}</textarea></div></div>
+    <button class="btn primary" onclick="saveSystem('${s.system_id}', ${isEdit})">Save</button>`);
+}
+function saveSystem(id, isEdit){
+  const sys = {
+    system_id:document.getElementById('s_id').value.trim(),
+    system_name:document.getElementById('s_name').value.trim(),
+    business_unit:document.getElementById('s_unit').value.trim(),
+    owner:document.getElementById('s_owner').value.trim(),
+    last_audit:document.getElementById('s_audit').value,
+    notes:document.getElementById('s_notes').value
+  };
+  for(const k of ['impact_score','materiality_score','control_maturity_score',
+                  'visibility_score','entity_factor_score','audit_management_score'])
+    sys[k] = Number(document.getElementById('s_'+k).value)||0;
+  if(!sys.system_id||!sys.system_name){ alert('ID and name required'); return; }
+  if(isEdit){
+    const old = { ...state.systems.find(x=>x.system_id===id) };
+    const idx = state.systems.findIndex(x=>x.system_id===id);
+    captureBefore();
+    if(idx>=0) state.systems[idx] = sys;
+    commitChange({type:'edit', entity:'system', entity_id:id, field:'multiple',
+      old_value:JSON.stringify(old), new_value:JSON.stringify(sys),
+      description:`System "${id}" edited`});
+  } else {
+    if(state.systems.some(x=>x.system_id===sys.system_id)){ alert('Duplicate ID'); return; }
+    captureBefore();
+    state.systems.push(sys);
+    commitChange({type:'create', entity:'system', entity_id:sys.system_id, field:null,
+      old_value:null, new_value:JSON.stringify(sys),
+      description:`System "${sys.system_name}" added`});
+  }
+  closeModal(); renderOverview(); toast('System saved');
+}
+function deleteSystem(id){
+  const sys = state.systems.find(s=>s.system_id===id); if(!sys) return;
+  if(!confirm('Delete system and its findings/engagements?')) return;
+  const oldSys = JSON.stringify(sys);
+  captureBefore();
+  state.systems = state.systems.filter(s=>s.system_id!==id);
+  state.findings = state.findings.filter(f=>f.system_id!==id);
+  state.engagements = state.engagements.filter(e=>e.system_id!==id);
+  commitChange({type:'delete', entity:'system', entity_id:id, field:null,
+    old_value:oldSys, new_value:null,
+    description:`System "${sys.system_name}" deleted (with its findings & engagements)`});
+  renderOverview(); toast('Deleted');
+}
+function showBreakdown(id){
+  const s = state.systems.find(x=>x.system_id===id); if(!s) return;
+  const e = enrichSystem(s);
+  const labels = { impact_score:'Likely Impact', materiality_score:'Materiality',
+    control_maturity_score:'Control Maturity', visibility_score:'Public Visibility',
+    entity_factor_score:'Entity/System Factors', audit_management_score:'Audit Management Risk' };
+  openModal(`
+    <button class="close" onclick="closeModal()">×</button>
+    <h3>${esc(e.system_name)} — Score Breakdown</h3>
+    <table><thead><tr><th>Factor</th><th>Score</th><th>Weight</th><th>Contribution</th></tr></thead><tbody>
+      ${Object.keys(state.weights).map(k=>`
+        <tr><td>${labels[k]}</td><td>${e[k]}</td>
+        <td>${Math.round(state.weights[k]*100)}%</td>
+        <td><strong>${(e[k]*state.weights[k]).toFixed(2)}</strong></td></tr>`).join('')}
+      <tr style="border-top:2px solid var(--accent)"><td colspan="3"><strong>Weighted Score</strong></td>
+        <td><strong style="color:var(--accent)">${e.weighted_score}</strong></td></tr>
+      <tr><td colspan="3">Residual (after findings)</td><td><strong>${e.residual_score}</strong></td></tr>
+      <tr><td colspan="3">Tier</td>
+        <td><span class="tier ${e.tier==='High'?'high':e.tier==='Medium'?'med':'low'}">${e.tier}</span></td></tr>
+      <tr><td colspan="3">Months since last audit</td>
+        <td>${e.months_since_last_audit>=999?'∞ (never)':e.months_since_last_audit}</td></tr>
+      <tr><td colspan="3">Stale assurance?</td><td>${e.stale?'⚠️ YES':'No'}</td></tr>
+      ${e.last_audit_engagement ? `<tr><td colspan="3">Last completed audit</td>
+        <td>${esc(e.last_audit_engagement.completed_date)} — ${esc(e.last_audit_engagement.overall_opinion)}</td></tr>` : ''}
+    </tbody></table>`);
+}
+
+/* ============================================================
+   IMPORT / EXPORT
+   ============================================================ */
+function downloadTemplate(){
+  const headers = ['system_id','system_name','business_unit','owner',
+    'impact_score','materiality_score','control_maturity_score',
+    'visibility_score','entity_factor_score','audit_management_score',
+    'last_audit','notes'];
+  const example = ['SYS-001','Core Banking Platform','Finance','A. Chen',
+    9,9,6,8,8,7,'2023-03-15','critical core system'];
+  const csv = headers.join(',') + '\n' + example.join(',');
+  const blob = new Blob([csv], { type:'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'it-audit-template.csv';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('Template downloaded');
+}
+function exportCSV(){
+  const headers = ['system_id','system_name','business_unit','owner',
+    'impact_score','materiality_score','control_maturity_score',
+    'visibility_score','entity_factor_score','audit_management_score',
+    'last_audit','notes'];
+  const rows = state.systems.map(s=>headers.map(h=>s[h]??'').join(','));
+  const csv = headers.join(',') + '\n' + rows.join('\n');
+  const blob = new Blob([csv], { type:'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'systems-' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('Exported CSV');
+}
+function exportJSON(){
+  const blob = new Blob([JSON.stringify({ ...state, auditLog },null,2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'it-audit-dashboard-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('Exported JSON');
+}
+function importJSON(){
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = '.json';
+  input.onchange = e => {
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const p = JSON.parse(ev.target.result);
+        if(!p.systems || !Array.isArray(p.systems)){
+          alert('Not a valid dashboard JSON file (missing systems array)');
+          return;
+        }
+        if(!confirm(`Replace current data with backup?\n\n` +
+          `Systems: ${p.systems.length}\n` +
+          `Engagements: ${(p.engagements||[]).length}\n` +
+          `Findings: ${(p.findings||[]).length}\n` +
+          `Audit log entries: ${(p.auditLog||[]).length}\n\n` +
+          `This cannot be undone unless you export current state first.`)) return;
+        state = {
+          systems: p.systems || [],
+          engagements: p.engagements || [],
+          findings: p.findings || [],
+          weights: { ...state.weights, ...(p.weights||{}) }
+        };
+        state.engagements.forEach(en=>{
+          if(en.completed === undefined) en.completed = false;
+          if(en.completed_date === undefined) en.completed_date = null;
+          if(en.conclusion === undefined) en.conclusion = '';
+          if(en.overall_opinion === undefined) en.overall_opinion = '';
+        });
+        state.findings.forEach(f=>{
+          if(f.recommendation === undefined) f.recommendation = '';
+        });
+        auditLog = p.auditLog || [];
+        undoStack = []; redoStack = []; _preMutationSnapshot = null;
+        save(); renderOverview(); showView('overview'); updateUndoButtons();
+        toast(`Restored: ${p.systems.length} systems, ${(p.findings||[]).length} findings`, 'success');
+      } catch(err){
+        alert('Failed to parse JSON: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+function handleFile(e){
+  const file = e.target.files[0]; if(!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    try{
+      let rows;
+      if(ext==='csv'){
+        const res = Papa.parse(ev.target.result, { header:true, skipEmptyLines:true });
+        rows = res.data;
+      } else {
+        const wb = XLSX.read(ev.target.result, { type:'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        rows = XLSX.utils.sheet_to_json(ws);
+      }
+      ingestRows(rows);
+    }catch(err){ alert('Parse error: '+err.message); }
+  };
+  if(ext==='csv') reader.readAsText(file);
+  else reader.readAsArrayBuffer(file);
+  e.target.value='';
+}
+function ingestRows(rows){
+  if(!rows||!rows.length){ alert('No rows found.'); return; }
+  const valid=[], errors=[];
+  rows.forEach((r,i)=>{
+    const sys = {
+      system_id:String(r.system_id||r.System_ID||r.ID||'').trim(),
+      system_name:String(r.system_name||r.System_Name||r.Name||'').trim(),
+      business_unit:String(r.business_unit||r.Business_Unit||r.Unit||'').trim(),
+      owner:String(r.owner||r.Owner||'').trim(),
+      impact_score:Number(r.impact_score??r.Impact_Score??0),
+      materiality_score:Number(r.materiality_score??r.Materiality_Score??0),
+      control_maturity_score:Number(r.control_maturity_score??r.Control_Maturity_Score??0),
+      visibility_score:Number(r.visibility_score??r.Visibility_Score??0),
+      entity_factor_score:Number(r.entity_factor_score??r.Entity_Factor_Score??0),
+      audit_management_score:Number(r.audit_management_score??r.Audit_Management_Score??0),
+      last_audit:String(r.last_audit||r.Last_Audit||'').trim(),
+      notes:String(r.notes||'').trim()
+    };
+    if(!sys.system_id||!sys.system_name){ errors.push(`Row ${i+2}: missing id/name`); return; }
+    for(const k of ['impact_score','materiality_score','control_maturity_score',
+                    'visibility_score','entity_factor_score','audit_management_score']){
+      if(isNaN(sys[k])||sys[k]<0||sys[k]>10){
+        errors.push(`Row ${i+2}: ${k} must be 0–10`); return;
+      }
+    }
+    valid.push(sys);
+  });
+  const existing = new Set(state.systems.map(s=>s.system_id));
+  const newOnes = valid.filter(s=>!existing.has(s.system_id));
+  const updates = valid.filter(s=>existing.has(s.system_id));
+  captureBefore();
+  updates.forEach(u=>{
+    const idx = state.systems.findIndex(s=>s.system_id===u.system_id);
+    if(idx>=0) state.systems[idx] = { ...state.systems[idx], ...u };
+  });
+  state.systems.push(...newOnes);
+  commitChange({type:'create', entity:'system', entity_id:'IMPORT', field:null,
+    old_value:null, new_value:JSON.stringify({added:newOnes.length, updated:updates.length}),
+    description:`Import: ${newOnes.length} added, ${updates.length} updated`});
+  renderOverview();
+  alert(`Ingested ${valid.length} rows.\nAdded: ${newOnes.length}\nUpdated: ${updates.length}` +
+    (errors.length?`\n\nErrors (${errors.length}):\n`+errors.slice(0,20).join('\n'):''));
+}
+
+/* ============================================================
+   SAMPLE / RESET
+   ============================================================ */
+function loadSample(){
+  state.systems = [
+    { system_id:'SYS-001', system_name:'Core Banking Platform', business_unit:'Finance',
+      owner:'A. Chen', impact_score:9, materiality_score:9, control_maturity_score:6,
+      visibility_score:8, entity_factor_score:8, audit_management_score:7,
+      last_audit:'2023-03-15', notes:'critical core system' },
+    { system_id:'SYS-002', system_name:'Customer CRM', business_unit:'Sales',
+      owner:'B. Patel', impact_score:6, materiality_score:5, control_maturity_score:7,
+      visibility_score:4, entity_factor_score:6, audit_management_score:5,
+      last_audit:'2024-06-01', notes:'' },
+    { system_id:'SYS-003', system_name:'HR Payroll', business_unit:'HR',
+      owner:'C. Rivera', impact_score:7, materiality_score:6, control_maturity_score:8,
+      visibility_score:3, entity_factor_score:5, audit_management_score:6,
+      last_audit:'2024-09-10', notes:'' },
+    { system_id:'SYS-004', system_name:'Cloud Data Lake', business_unit:'Data',
+      owner:'D. Kim', impact_score:8, materiality_score:7, control_maturity_score:4,
+      visibility_score:6, entity_factor_score:9, audit_management_score:8,
+      last_audit:'2022-01-20', notes:'cloud, AI, privacy' },
+    { system_id:'SYS-005', system_name:'Third-Party Payment Gateway', business_unit:'Finance',
+      owner:'E. Lopez', impact_score:9, materiality_score:8, control_maturity_score:5,
+      visibility_score:9, entity_factor_score:9, audit_management_score:8,
+      last_audit:'2023-11-05', notes:'third party, regulatory' }
+  ];
+  state.engagements = [
+    { id:'ENG-001', system_id:'SYS-001', system_name:'Core Banking Platform',
+      owner:'A. Chen', objective:'Assess privileged access controls',
+      phase:'Fieldwork', phase_start:'2025-01-10',
+      tests_recorded:5, workpapers_reviewed:false, report_issued:false,
+      notes:'testing in progress',
+      completed:false, completed_date:null, conclusion:'', overall_opinion:'' },
+    { id:'ENG-002', system_id:'SYS-004', system_name:'Cloud Data Lake',
+      owner:'D. Kim', objective:'Cloud security configuration review',
+      phase:'Planning', phase_start:'2025-02-01',
+      tests_recorded:0, workpapers_reviewed:false, report_issued:false, notes:'',
+      completed:false, completed_date:null, conclusion:'', overall_opinion:'' }
+  ];
+  state.findings = [
+    { id:'F-001', system_id:'SYS-001', system_name:'Core Banking Platform',
+      description:'Terminated users retain active accounts for >30 days',
+      severity:'Significant Deficiency', owner:'A. Chen', target_date:'2025-03-01',
+      status:'In Progress', recurring:true,
+      recommendation:'Automate access deprovisioning via HR system integration',
+      management_response:'Access deprovisioning process to be automated by Q2',
+      action_plan_agreed:true, created:'2024-11-01' },
+    { id:'F-002', system_id:'SYS-005', system_name:'Third-Party Payment Gateway',
+      description:'Vendor SOC report not reviewed annually',
+      severity:'Deficiency', owner:'E. Lopez', target_date:'2024-12-15',
+      status:'Not Started', recurring:false,
+      recommendation:'Implement annual vendor SOC review process with sign-off',
+      management_response:'', action_plan_agreed:false, created:'2024-09-01' },
+    { id:'F-003', system_id:'SYS-004', system_name:'Cloud Data Lake',
+      description:'Encryption at rest not enabled on staging bucket',
+      severity:'Deficiency', owner:'D. Kim', target_date:'2025-04-01',
+      status:'Pending Validation', recurring:false,
+      recommendation:'Enable KMS encryption on all S3 buckets; enforce via policy',
+      management_response:'KMS encryption being enabled this sprint',
+      action_plan_agreed:true, created:'2025-01-05' }
+  ];
+  auditLog = []; undoStack = []; redoStack = []; _preMutationSnapshot = null;
+  save(); renderOverview(); showView('overview');
+  updateUndoButtons();
+  toast('Sample data loaded');
+}
+function resetAll(){
+  if(!confirm('Erase all data and audit trail?')) return;
+  state = { systems:[], engagements:[], findings:[],
+    weights:{ impact_score:.20, materiality_score:.20, control_maturity_score:.15,
+              visibility_score:.10, entity_factor_score:.20, audit_management_score:.15 } };
+  auditLog = []; undoStack = []; redoStack = []; _preMutationSnapshot = null;
+  save(); renderOverview(); showView('overview');
+  updateUndoButtons();
+  toast('Reset complete');
+}
+function openModal(html){
+  document.getElementById('modalContent').innerHTML = html;
+  document.getElementById('modalBg').classList.add('show');
+}
+function closeModal(){
+  document.getElementById('modalBg').classList.remove('show');
+}
+
+/* ============================================================
+   KEYBOARD
+   ============================================================ */
+document.addEventListener('keydown', e=>{
+  if((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey){
+    if(document.activeElement && ['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+    e.preventDefault(); undo();
+  }
+  if((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.shiftKey && e.key === 'Z'))){
+    if(document.activeElement && ['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+    e.preventDefault(); redo();
+  }
+  if(e.key === 'Escape'){ closeModal(); }
+});
+
+ensureUser();
+load();
+renderOverview();
+updateUndoButtons();
+</script>
+</body>
+</html>
